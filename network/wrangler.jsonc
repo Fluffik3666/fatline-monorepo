@@ -1,0 +1,40 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "fatline-network",
+  "main": "src/server/index.ts",
+  "compatibility_date": "2026-10-01",
+  // A feed read waits on D1 several times in turn, and a network's database sits in one region (the
+  // first request's). Smart Placement runs the Worker near it when traffic shows that's faster. A network deployed
+  // from its own copy of this file needs the line there too.
+  "placement": { "mode": "smart" },
+  "d1_databases": [{ "binding": "DB", "database_name": "fatline-network" }],
+  // Uploaded images and the sizes made from them. The Images binding makes the sizes.
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "fatline-network-media" }],
+  "images": { "binding": "IMAGES" },
+  // The Lobby's live room (lobby-hub.ts): one Durable Object holding the open rooms' WebSockets.
+  "durable_objects": { "bindings": [{ "name": "LOBBY_HUB", "class_name": "LobbyHub" }] },
+  "migrations": [
+    { "tag": "lobby-hub", "new_sqlite_classes": ["LobbyHub"] }
+  ],
+  // The web app (docs/NETWORK.md, Browsers): built from web/ before each deploy, and served by
+  // the Worker itself, which decides every address, so nothing here is public on its own.
+  "build": { "command": "npm run build:web" },
+  "assets": { "directory": "./web/dist", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none", "not_found_handling": "none" },
+  // The web app's fonts, which the Worker serves itself.
+  "rules": [{ "type": "Data", "globs": ["**/*.woff2"], "fallthrough": false }],
+  // Hourly: retention, stories, summaries and tidying.
+  "triggers": { "crons": ["0 * * * *"] },
+  "ratelimits": [
+    { "name": "REQUESTS", "namespace_id": "2001", "simple": { "limit": 300, "period": 60 } },
+    { "name": "MESSAGES", "namespace_id": "2002", "simple": { "limit": 60, "period": 60 } },
+    // By address, and joining takes 3: the invite, the passkey and the account. So 10 people on one Wi-Fi can join in a minute.
+    { "name": "JOINS", "namespace_id": "2003", "simple": { "limit": 30, "period": 60 } },
+    // Image links and the network's picture, by address. A feed full of pictures stays well under it.
+    { "name": "PICTURES", "namespace_id": "2005", "simple": { "limit": 1000, "period": 60 } },
+    // A member's reads, by FID, so all their devices share it. Each device polls 4 a minute, and a like,
+    // post or opened thread is 1 more (4 in older builds), so 30 runs out in normal use.
+    // Each feed read is the heaviest query there is, which the day's row budget also holds down.
+    { "name": "READS", "namespace_id": "2006", "simple": { "limit": 120, "period": 60 } }
+  ],
+  "observability": { "enabled": true }
+}

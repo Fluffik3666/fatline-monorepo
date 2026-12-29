@@ -1,0 +1,334 @@
+{
+  "texts": [
+    {
+      "name": "two options",
+      "text": "Lunch?\n\n1. Tartine Manufactory\n2. Souvla",
+      "positions": [],
+      "valid": true,
+      "question": "Lunch?",
+      "options": [
+        "Tartine Manufactory",
+        "Souvla"
+      ]
+    },
+    {
+      "name": "three options",
+      "text": "Which day?\n\n1. Friday\n2. Saturday\n3. Sunday",
+      "positions": [],
+      "valid": true,
+      "question": "Which day?",
+      "options": [
+        "Friday",
+        "Saturday",
+        "Sunday"
+      ]
+    },
+    {
+      "name": "four options",
+      "text": "Pick one\n\n1. A\n2. B\n3. C\n4. D",
+      "positions": [],
+      "valid": true,
+      "question": "Pick one",
+      "options": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ]
+    },
+    {
+      "name": "question with a line break",
+      "text": "Two\nlines\n\n1. Yes\n2. No",
+      "positions": [],
+      "valid": true,
+      "question": "Two\nlines",
+      "options": [
+        "Yes",
+        "No"
+      ]
+    },
+    {
+      "name": "question with its own numbered list",
+      "text": "Which is better?\n\n1. Tea\n2. Coffee\n\n1. Tea\n2. Coffee",
+      "positions": [],
+      "valid": true,
+      "question": "Which is better?\n\n1. Tea\n2. Coffee",
+      "options": [
+        "Tea",
+        "Coffee"
+      ]
+    },
+    {
+      "name": "empty question with a mention at 0",
+      "text": "\n\n1. Yes\n2. No",
+      "positions": [
+        0
+      ],
+      "valid": true,
+      "question": "",
+      "options": [
+        "Yes",
+        "No"
+      ]
+    },
+    {
+      "name": "mention at the end of the question",
+      "text": "Hi \n\n1. Yes\n2. No",
+      "positions": [
+        3
+      ],
+      "valid": true,
+      "question": "Hi ",
+      "options": [
+        "Yes",
+        "No"
+      ]
+    },
+    {
+      "name": "40 grinning faces",
+      "text": "Long\n\n1. 😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\n2. Short",
+      "positions": [],
+      "valid": true,
+      "question": "Long",
+      "options": [
+        "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+        "Short"
+      ]
+    },
+    {
+      "name": "an interior space",
+      "text": "Q\n\n1. a  b\n2. c d",
+      "positions": [],
+      "valid": true,
+      "question": "Q",
+      "options": [
+        "a  b",
+        "c d"
+      ]
+    },
+    {
+      "name": "a combining mark after a letter",
+      "text": "Q\n\n1. é\n2. b",
+      "positions": [],
+      "valid": true,
+      "question": "Q",
+      "options": [
+        "é",
+        "b"
+      ]
+    },
+    {
+      "name": "an option that has a full stop and number",
+      "text": "Q\n\n1. 2. two\n2. 3. three",
+      "positions": [],
+      "valid": true,
+      "question": "Q",
+      "options": [
+        "2. two",
+        "3. three"
+      ]
+    },
+    {
+      "name": "two options alike",
+      "text": "Q\n\n1. Same\n2. Same",
+      "positions": [],
+      "valid": true,
+      "question": "Q",
+      "options": [
+        "Same",
+        "Same"
+      ]
+    },
+    {
+      "name": "a non-breaking space inside an option edge",
+      "text": "Q\n\n1.  x\n2. y",
+      "positions": [],
+      "valid": true,
+      "question": "Q",
+      "options": [
+        " x",
+        "y"
+      ]
+    },
+    {
+      "name": "a question that is only a tab but has a mention",
+      "text": "\t\n\n1. Yes\n2. No",
+      "positions": [
+        1
+      ],
+      "valid": true,
+      "question": "\t",
+      "options": [
+        "Yes",
+        "No"
+      ]
+    },
+    {
+      "name": "no blank line",
+      "text": "Lunch?\n1. A\n2. B",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "one option",
+      "text": "Q\n\n1. Only",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "five options",
+      "text": "Q\n\n1. A\n2. B\n3. C\n4. D\n5. E",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "a wrong number",
+      "text": "Q\n\n1. A\n3. B",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "numbers from 0",
+      "text": "Q\n\n0. A\n1. B",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "a missing space after the full stop",
+      "text": "Q\n\n1.A\n2. B",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "a 41-character option",
+      "text": "Q\n\n1. xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n2. B",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "a leading space",
+      "text": "Q\n\n1.  A\n2. B",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "a trailing space",
+      "text": "Q\n\n1. A \n2. B",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "an option that is a space then U+0301",
+      "text": "Q\n\n1.  ́\n2. B",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "an empty option",
+      "text": "Q\n\n1. \n2. B",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "a tab in an option",
+      "text": "Q\n\n1. a\tb\n2. B",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "a carriage return before a line's break",
+      "text": "Q\n\n1. A\r\n2. B",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "a delete character in an option",
+      "text": "Q\n\n1. ab\n2. B",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "a C1 control in an option",
+      "text": "Q\n\n1. ab\n2. B",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "a mention position past the question",
+      "text": "Hi\n\n1. Yes\n2. No",
+      "positions": [
+        3
+      ],
+      "valid": false
+    },
+    {
+      "name": "an empty question",
+      "text": "\n\n1. Yes\n2. No",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "a question of only spaces and line feeds",
+      "text": " \n \n\n1. Yes\n2. No",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "a question of only vertical tab and form feed",
+      "text": "\u000b\f\n\n1. Yes\n2. No",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "41 grinning faces",
+      "text": "Long\n\n1. 😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\n2. Short",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "a blank line between options",
+      "text": "Q\n\n1. A\n\n2. B",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "a trailing line break",
+      "text": "Q\n\n1. A\n2. B\n",
+      "positions": [],
+      "valid": false
+    },
+    {
+      "name": "text of a plain post",
+      "text": "Just a post",
+      "positions": [],
+      "valid": false
+    }
+  ],
+  "messages": [
+    {
+      "name": "poll",
+      "key": "0x0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+      "fid": 4242,
+      "time": 1800000000,
+      "text": "Where should we eat?",
+      "options": [
+        "Tartine Manufactory",
+        "Souvla",
+        "Nopa"
+      ],
+      "base64": "CmAIARCSIRiA2O1aKlQSACI+V2hlcmUgc2hvdWxkIHdlIGVhdD8KCjEuIFRhcnRpbmUgTWFudWZhY3RvcnkKMi4gU291dmxhCjMuIE5vcGEqADIOCgxmYXRsaW5lOnBvbGwSFG9r4T6dThiikZywiQvKxxj1bnaSGAEiQCu/X4s6gzfIXlSaCWWQHdEDB6MYJlvJQZzW4PyeCadV2PFhCJBZlpaAQ2pk+9EOORAsaQb8kbpVyRJMviFcewwoATIgebVWLo/mVPlAeLES6KmLp5AfhTrmlb7X4OORC60ElmQ6YAgBEJIhGIDY7VoqVBIAIj5XaGVyZSBzaG91bGQgd2UgZWF0PwoKMS4gVGFydGluZSBNYW51ZmFjdG9yeQoyLiBTb3V2bGEKMy4gTm9wYSoAMg4KDGZhdGxpbmU6cG9sbA=="
+    },
+    {
+      "name": "vote",
+      "key": "0x0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20",
+      "fid": 4343,
+      "time": 1800000060,
+      "target": {
+        "fid": 4242,
+        "hash": "0x6f6be13e9d4e18a2919cb0890bcac718f56e7692"
+      },
+      "option": 2,
+      "base64": "CikIAxD3IRi82O1aOh0IEhIZCJIhEhRva+E+nU4YopGcsIkLyscY9W52khIUEaiRQKtIUXiaUesI7c060SuRTUUYASJAvpLQkHrl7BnCdrVBmpp9EFtmszv8F3rsRDYzR/FJzcrjro/R+2eW8+mFi/XHfnbzVgBaH/ZayGUYt0F0Pei+CygBMiB5tVYuj+ZU+UB4sRLoqYunkB+FOuaVvtfg45ELrQSWZDopCAMQ9yEYvNjtWjodCBISGQiSIRIUb2vhPp1OGKKRnLCJC8rHGPVudpI="
+    }
+  ]
+}

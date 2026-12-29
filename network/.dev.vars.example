@@ -1,0 +1,9 @@
+# Secrets for the Deploy to Cloudflare button, which asks for each one here on its setup page. Its
+# description is under "cloudflare" in package.json. deploy.sh doesn't read this file: it makes the code itself.
+#
+# ADMIN_CODE: whoever uses it first becomes the network's admin, and then it lets nobody else in. Make one
+# with `openssl rand -hex 16` (8 to 128 letters, digits, - . _ or ~). Never commit a real one. Left empty,
+# nobody can claim the network until it's set.
+#
+# MEDIA_SECRET isn't here: the network makes its own the first time it needs one (src/server/media.ts).
+ADMIN_CODE=

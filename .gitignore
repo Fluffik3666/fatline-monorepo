@@ -1,0 +1,27 @@
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+DerivedData.noindex/
+build/
+.build/
+*.xcresult
+*.provisionprofile
+*.p12
+*.p8
+Signing.local.xcconfig
+node_modules/
+*.cer
+*.certSigningRequest
+.env*
+.dev.vars*
+!*.example
+*.pem
+.wrangler/
+# Agent worktrees and Xcode build output
+.claude/worktrees/
+# The web app, built before each deploy and test
+network/web/dist/
+
+# Shipyard's release worktree
+.shipyard/

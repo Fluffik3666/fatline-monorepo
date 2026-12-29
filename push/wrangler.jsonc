@@ -1,0 +1,33 @@
+{
+  // A template for your own relay: fill in the database ID, your route and your apps, as README.md
+  // says under "Run your own relay". Fatline's own relay deploys from a private copy.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "fatline-push",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  // Your relay's address, on a domain in your Cloudflare account. The app's FATLINE_PUSH_RELAY is
+  // https:// and this.
+  "routes": [{ "pattern": "push.example.com", "custom_domain": true }],
+  // Daily: handles unused for 60 days go.
+  "triggers": { "crons": ["23 5 * * *"] },
+  "d1_databases": [
+    // database_id: what `npx wrangler d1 create fatline-push` prints.
+    { "binding": "DB", "database_name": "fatline-push", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  "ratelimits": [
+    // Per address, for the routes phones call. A phone makes one handle per network and refreshes each at launch.
+    // namespace_id: any number your account doesn't use for another limiter.
+    { "name": "HANDLES", "namespace_id": "3001", "simple": { "limit": 60, "period": 60 } },
+    // Per sending domain, for POST /send: 120 calls a minute, so up to 4,800 notes.
+    { "name": "SENDERS", "namespace_id": "3002", "simple": { "limit": 120, "period": 60 } }
+  ],
+  "vars": {
+    // The only apps the relay sends for, as Apple topics: your FATLINE_BUNDLE_ID, and with .dev for
+    // Debug builds. Any other gets 400 at registration. Your APNs key must be from the same team.
+    "APPS": "com.example.fatline,com.example.fatline.dev"
+  },
+  // Secrets, never in the repo: APNS_KEY (the .p8's contents), APNS_KEY_ID, APNS_TEAM_ID. See README.md.
+  "observability": { "enabled": false }
+}

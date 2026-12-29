@@ -1,0 +1,52 @@
+{
+  "name": "fatline-network",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The server for private Fatline networks, its web app, and a scripted client that signs what the apps will send.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "cloudflare": {
+    "bindings": {
+      "ADMIN_CODE": {
+        "description": "Makes you this network's admin: whoever uses it first runs it, and then it lets nobody else in. Make one with `openssl rand -hex 16` and keep it to yourself. Once deployed, in Fatline for iPhone tap **Can't sign in?**, then **Use its address** (already in a network: the feed's title, then **Add Network**, and paste), and enter the code, `@`, and the Worker's address, such as `CODE@fatline-network.you.workers.dev`."
+      },
+      "DB": {
+        "description": "Everything posted. The network makes and updates its own tables on its first request, so there are no migrations to run."
+      },
+      "MEDIA": {
+        "description": "Pictures. Add R2 to the account first (**R2** in the dashboard, then its checkout; free up to 10 GB a month), or this bucket can't be made."
+      }
+    }
+  },
+  "scripts": {
+    "demo": "node client/demo.ts",
+    "demo:phone": "node client/phone-demo.ts",
+    "demo:web": "npm run build:web && node client/web-demo.ts",
+    "test": "node test/run.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/server && tsc --noEmit -p web && tsc --noEmit -p test/tsconfig.worker.json",
+    "client": "node client/cli.ts",
+    "feedback": "node client/feedback.ts",
+    "build:web": "vite build web",
+    "size": "node web/size.ts",
+    "speed": "node web/speed.ts"
+  },
+  "dependencies": {
+    "@noble/curves": "2.5.0",
+    "@noble/hashes": "2.5.0",
+    "@noble/post-quantum": "0.8.0",
+    "preact": "11.3.0",
+    "qrcode-generator": "2.0.4"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261214.1",
+    "@types/node": "22.20.8",
+    "jsqr": "1.4.0",
+    "playwright-core": "1.66.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.4",
+    "wrangler": "4.173.1"
+  }
+}

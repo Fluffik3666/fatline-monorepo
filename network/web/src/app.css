@@ -1,0 +1,531 @@
+/* Fatline on the web. The web twin of apple/Shared/FatlineStyle.swift, at the iPhone's sizes: same
+   names, same values. Every size, color and radius in the app comes from here. Spacing is the 4 pt
+   scale: 4, 8, 12, 16, 24, 32, 48. */
+@font-face { font-family: Inter; font-weight: 400; font-display: swap; src: url("/i/fonts/Inter-Regular.woff2") format("woff2"); }
+@font-face { font-family: Inter; font-weight: 600; font-display: swap; src: url("/i/fonts/Inter-SemiBold.woff2") format("woff2"); }
+:root {
+  color-scheme: light dark;
+  --paper: #fdfbf7; --ink: #0a2f1d; --secondary: #54635a; --action: #0a2f1d; --action-ink: #fdfbf7; --action-lit: #164631;
+  --quiet: #ecefe8; --line: #dfe4dc; --outline: #c5cec6; --danger: #c4001a;
+  /* An @mention, a green of its own. */
+  --mention: #1f7a4d;
+  /* Reply and Like and their counts: a step quieter than secondary, as X's row is. 4.6:1 on paper. The iPhone's FatlineStyle.tertiary. */
+  --tertiary: #68776e;
+  --ring: rgb(10 47 29 / 0.1); --press: rgb(10 47 29 / 0.08); --glass: rgb(253 251 247 / 0.8); --shadow: rgb(10 47 29 / 0.14);
+  --gutter: 16px; --avatar: 40px; --avatar-gap: 8px; --text-column: 64px; --post: 15px; --post-line: 20px; --post-top: 8px; --card: 12px; --glass-card: 28px; --field: 18px;
+  --rail: 240px; --column: 620px; --pane: 420px; --head: 60px; --list-row: 56px;
+  --signin: 360px; --code: 288px; --count: 20px; --single-picture: 512px; --card-picture: 56px; --activity-picture: 64px; --activity-avatar: 32px; --activity-overlap: 4px;
+  /* Faces behind a stack's replies overlap with a ring of paper. */
+  --toolbar-mark: 28px; --face: 20px; --face-overlap: 8px; --face-ring: 2px;
+  /* Polls: a bar per option, count slot, and the who-voted sheet. */
+  --poll-bar: 36px; --poll-count: 16px; --sheet: 420px; --poll-fill: 0.26s; --poll-outline: 0.2s;
+  /* The brand's green in light and dark alike, behind a story, so these stay out of the dark block. Web only. */
+  --forest: #0a2f1d; --forest-ink: #fdfbf7;
+  /* The smaller code sits under a passkey. */
+  --code-small: 168px;
+  /* Web sign-in: three CSS pixels per square on a 57-square code, plus the white border. */
+  --sign-in-width: 320px; --sign-in-code: calc(171px + 2 * var(--gutter)); --sign-in-radius: 16px;
+  --sign-in-border: 4px; --sign-in-white: #fff;
+  /* A generated picture's letter, on its gradient in light and dark alike (docs/NETWORK.md, Pictures). */
+  --picture-ink: #fdfbf7;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #121b16; --ink: #f0f1e9; --secondary: #aab8af; --action: #c0d8c7; --action-ink: #0a2f1d; --action-lit: #d6e7db;
+    --quiet: #25342b; --line: #3a493f; --outline: #506256; --danger: #ff8a80;
+    --mention: #8fd3a8; --tertiary: #808e85;
+    --ring: rgb(240 241 233 / 0.1); --press: rgb(240 241 233 / 0.12); --glass: rgb(37 52 43 / 0.76); --shadow: rgb(0 0 0 / 0.4);
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/22px Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+h1, h2, h3, p { margin: 0; }
+img { display: block; }
+:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+
+/* Type: 34, 24, 16, 15 and 13 only, regular or semibold. Posts are 15 on 20, as the iPhone's, so they wrap where X's do. */
+.title { font-size: 24px; line-height: 28px; font-weight: 600; letter-spacing: -0.4px; }
+.strong, .name { font-weight: 600; line-height: 20px; }
+.meta { font-size: 13px; line-height: 16px; color: var(--secondary); }
+.meta b { font-weight: 600; color: var(--ink); }
+.secondary { color: var(--secondary); }
+.danger { color: var(--danger); }
+
+/* The three columns: a rail, the feed, and Activity or what you opened. */
+.app { height: 100vh; display: flex; justify-content: center; overflow: hidden; }
+.rail { flex: 0 0 var(--rail); padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+.col { flex: 1 1 480px; min-width: 0; max-width: var(--column); border-left: 1px solid var(--line); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+.pane { flex: 1 1 320px; min-width: 0; max-width: var(--pane); display: flex; flex-direction: column; position: relative; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* No scroll bars. A Mac set to always show them draws a 15px track inside each column, which eats the right gutter. A wheel, a trackpad and the keys still scroll. */
+.scroll, .pics, .write { scrollbar-width: none; }
+.scroll::-webkit-scrollbar, .pics::-webkit-scrollbar, .write::-webkit-scrollbar { display: none; }
+.head { flex: none; height: var(--head); padding: 0 var(--gutter); display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); }
+.rule { height: 1px; background: var(--line); }
+/* Between posts' stacks, in the feed and a post's pane: the column's width, in quiet. */
+.rule.quiet { background: var(--quiet); }
+.rule.inset { margin-left: var(--text-column); }
+.section { padding: 24px var(--gutter) 4px; font-weight: 600; }
+.note { padding: 16px var(--gutter) 0 var(--text-column); }
+.pane .note { padding-left: var(--gutter); }
+
+/* Avatars, marks and glyph columns share the 40-wide column; text starts at 68. */
+.av { display: block; flex: none; width: var(--avatar); height: var(--avatar); border-radius: 50%; background: var(--quiet); box-shadow: inset 0 0 0 1px var(--ring); color: var(--secondary); font-weight: 600; line-height: var(--avatar); text-align: center; object-fit: cover; overflow: hidden; }
+/* A symbol where an avatar would be, for a line that's about no one's post. */
+.av.symbol { display: flex; align-items: center; justify-content: center; color: var(--ink); }
+.av.s20 { width: var(--face); height: var(--face); line-height: var(--face); font-size: 13px; }
+.av.s24 { width: 24px; height: 24px; line-height: 24px; font-size: 13px; }
+.av.s32 { width: var(--activity-avatar); height: var(--activity-avatar); line-height: var(--activity-avatar); }
+.av.s64 { width: 64px; height: 64px; line-height: 64px; font-size: 24px; }
+.av.s96 { width: 96px; height: 96px; line-height: 96px; font-size: 40px; }
+/* A generated picture: its gradient and its letter's size come with it (lib/picture.ts), from the member's name. */
+.av.made { color: var(--picture-ink); }
+.mark { display: block; flex: none; width: var(--avatar); height: var(--avatar); border-radius: var(--card); background: var(--action); color: var(--action-ink); font-size: 24px; font-weight: 600; line-height: var(--avatar); text-align: center; object-fit: cover; }
+/* The network's picture draws on nothing at 28, as Home's top-bar mark on the iPhone (FatlineStyle.toolbarMark): the fill is the letter's tile, and shows through a transparent icon. Centred in the avatar column, over Home's glyph, so the name keeps its keyline. */
+img.mark { width: var(--toolbar-mark); height: var(--toolbar-mark); margin: 0 calc((var(--avatar) - var(--toolbar-mark)) / 2); border-radius: calc(var(--toolbar-mark) * 0.3); background: none; }
+/* A mark with a dark mode picture comes in a <picture>, which lays out as the img inside it. */
+picture { display: contents; }
+.glyph { flex: none; width: var(--avatar); display: flex; justify-content: center; }
+.icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.icon.bold { stroke-width: 2.4; }
+.icon.filled { fill: currentColor; }
+
+/* Rail */
+.rail-row { height: var(--list-row); padding: 0 8px; border-radius: var(--card); display: flex; align-items: center; gap: var(--avatar-gap); }
+.nav { height: 44px; padding: 0 8px; border-radius: 22px; display: flex; align-items: center; gap: var(--avatar-gap); }
+.nav[aria-current] { background: var(--press); font-weight: 600; }
+/* What's new in Activity, until it's opened: a circle, or a capsule past one digit. */
+.count { flex: none; min-width: var(--count); height: var(--count); padding: 0 4px; border-radius: calc(var(--count) / 2); background: var(--action); color: var(--action-ink); font-size: 13px; line-height: var(--count); font-weight: 600; text-align: center; }
+/* You, at the foot of the rail: your name is where Settings is. */
+.you[aria-current] { background: var(--press); }
+.you .icon { color: var(--secondary); }
+.stack { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.grow { flex: 1; min-width: 0; }
+.clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* A post. The avatar hangs 4 under the row's padding, just above the name's letters, 12 under the rule above. */
+.post { position: relative; display: flex; gap: var(--avatar-gap); padding: var(--post-top) var(--gutter) 8px; }
+.post > .body, .opened { font-size: var(--post); line-height: var(--post-line); }
+.face { display: block; flex: none; width: var(--avatar); height: var(--avatar); border-radius: 50%; }
+.post > .face, .post > .av { margin-top: 4px; }
+.post.plain { padding-bottom: 12px; }
+.post.picked { background: var(--press); }
+.post.above::before, .post.below::after { content: ""; position: absolute; left: 35px; width: 2px; background: var(--outline); }
+/* The line stops 4 short of the avatar, which hangs 4 under the padding: so it's the padding's height. */
+.post.above::before { top: 0; height: var(--post-top); }
+.post.below::after { top: calc(var(--post-top) + 4px + var(--avatar) + 4px); bottom: 0; }
+.body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.line1 { display: flex; align-items: baseline; gap: 8px; }
+.text { overflow-wrap: anywhere; white-space: pre-wrap; }
+.text a { text-decoration: underline; text-decoration-color: var(--outline); text-underline-offset: 2px; }
+/* A member's @username, bold as in posts, with no line. */
+.text a.strong { text-decoration: none; }
+.mention { color: var(--mention); }
+/* Reply and Like, 12 under the words, pictures or cards above them as X's row is:
+   the body's 4 and 8 more. Each count 4 from its icon. */
+.acts { height: 20px; margin-top: 8px; display: flex; align-items: center; }
+.act { flex: none; width: 64px; height: 44px; display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 16px; color: var(--tertiary); }
+.act.lit { color: var(--action-lit); }
+.act.end { width: 44px; justify-content: center; margin-left: auto; margin-right: -12px; }
+.more { position: relative; height: 44px; padding-left: var(--text-column); display: flex; align-items: center; font-weight: 600; color: var(--action); }
+.more::before { content: ""; position: absolute; left: 35px; top: 4px; height: 36px; border-left: 2px dotted var(--outline); }
+/* "Show more" ending a stack, under replies opened in place: the line stops at its middle. */
+.more.last::before { height: 18px; }
+button.more { width: 100%; }
+/* Who's behind a stack's shown replies: up to 5 faces where "Show more" was, the newest on top, then "N replies".
+   The first face starts on the text column: its ring is the paper's color, so the face is the edge that shows. */
+.faces { gap: 8px; }
+.faces .person { box-shadow: 0 0 0 var(--face-ring) var(--paper); }
+.faces .person + .person { margin-left: calc(-1 * var(--face-overlap)); }
+/* A post and its run, as one: each post's words 12 apart, always whole, never cut into Show more,
+   then one Reply and Like row, as a post's. */
+.run-parts { display: flex; flex-direction: column; gap: 12px; }
+.run-part { display: flex; flex-direction: column; gap: 4px; }
+/* A picture takes its --shape, width over height, which posts.tsx sets. One alone shows whole, as on X: the column's width, or narrower so it's no taller than --single-picture. In a row, each is 256 high. */
+.pic { margin-top: 4px; border-radius: var(--card); background: var(--quiet); box-shadow: inset 0 0 0 1px var(--ring); overflow: hidden; display: block; aspect-ratio: var(--shape); width: min(100%, calc(var(--single-picture) * var(--shape))); }
+.pic img { width: 100%; height: 100%; object-fit: cover; }
+.pics { margin-top: 4px; display: flex; gap: 8px; overflow-x: auto; height: 256px; }
+.pics .pic { margin: 0; flex: none; width: auto; height: 256px; }
+.card { margin-top: 4px; border-radius: var(--card); box-shadow: inset 0 0 0 1px var(--outline); padding: 12px; display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
+/* A link's card: the page's picture, a square as on the iPhone, beside its words. Without one, the words fill the card. */
+.card.link { flex-direction: row; align-items: flex-start; gap: 12px; }
+.card .words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.card-pic { flex: none; width: var(--card-picture); height: var(--card-picture); border-radius: var(--card); background: var(--quiet); box-shadow: inset 0 0 0 1px var(--ring); overflow: hidden; }
+.card-pic img { width: 100%; height: 100%; object-fit: cover; }
+/* A quote's first line: its author's picture centered on the name, which a baseline would set 2 lower. */
+.card .line1 { align-items: center; }
+.card .lines { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; }
+/* A link's card with a wide picture: it goes across the top at Open Graph's 1200 × 630, then the title on two lines and the site. */
+.card.wide { padding: 0; gap: 0; }
+.card-wide-pic { display: block; aspect-ratio: 1200 / 630; background: var(--quiet); }
+.card-wide-pic img, .card-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.card.wide .words { padding: 12px; }
+.card .two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+/* A post on X, as a quote: its text keeps its lines, and its photo runs to the card's edges at 16:9, 12 under the text. */
+.x-text { white-space: pre-line; }
+.card-photo { display: block; aspect-ratio: 16 / 9; margin: 8px -12px -12px; background: var(--quiet); }
+.opened { position: relative; padding: 12px var(--gutter) 8px; display: flex; flex-direction: column; gap: 12px; }
+/* A reply opened under what it answers: the line comes down to 4 above its picture. */
+.opened.above::before { content: ""; position: absolute; left: 35px; top: 0; width: 2px; height: 8px; background: var(--outline); }
+.opened .who { display: flex; align-items: center; gap: var(--avatar-gap); }
+/* Its Reply and Like 4 under the time, with no line between. */
+.opened .acts { height: 44px; margin-top: -8px; }
+/* An Activity row, as the iPhone's: what happened as a glyph in the avatar's column, beside the people's
+   pictures, each over the next with a ring of the row's own color between them, above the sentence.
+   The sentence's link covers the row, and the pictures sit over it, so each opens its person. */
+.happened > .glyph { height: var(--activity-avatar); align-items: center; color: var(--action); }
+.happened > .body { gap: 8px; }
+/* With no one's picture, as for a browser, the glyph centers on the words. */
+.happened.alone > .glyph { height: auto; align-self: center; }
+/* Its gray line 4 under the sentence, as a like's is under its faces' sentence. */
+.happened.alone > .body { gap: 4px; }
+.people { display: flex; }
+.person { position: relative; flex: none; border-radius: 50%; box-shadow: 0 0 0 2px var(--paper); }
+.fresh .person { box-shadow: 0 0 0 2px var(--press), 0 0 0 2px var(--paper); }
+.person + .person { margin-left: calc(-1 * var(--activity-overlap)); }
+.cover { display: flex; flex-direction: column; gap: 4px; }
+.cover::after { content: ""; position: absolute; inset: 0; }
+/* A liked post's first picture at the end of its Activity row, centered on the row and 16 from the words, as on X. */
+.end-pic { flex: none; align-self: center; width: var(--activity-picture); height: var(--activity-picture); margin-left: calc(var(--gutter) - var(--avatar-gap)); border-radius: var(--card); background: var(--quiet); overflow: hidden; }
+.end-pic img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Lists: Members and Settings rows are 56 high. */
+.item { height: var(--list-row); padding: 0 var(--gutter); display: flex; align-items: center; gap: var(--avatar-gap); width: 100%; text-align: left; }
+.item[aria-current] { background: var(--press); }
+.item.tall { height: 72px; }
+
+/* Controls */
+.pill { height: 32px; padding: 8px 16px; border-radius: 16px; background: var(--quiet); font-size: 13px; line-height: 16px; font-weight: 600; }
+.btn { height: 44px; padding: 0 24px; border-radius: 22px; background: var(--action); color: var(--action-ink); font-weight: 600; line-height: 44px; text-align: center; display: block; }
+.btn:disabled { background: var(--quiet); color: var(--secondary); cursor: default; }
+.btn.out { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--outline); }
+.btn.small { height: 32px; padding: 0 16px; border-radius: 16px; font-size: 13px; line-height: 32px; }
+.btn.out:disabled { color: var(--secondary); }
+.btn.danger { background: var(--danger); color: var(--paper); }
+.btn.start { align-self: flex-start; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.btns .btn { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tap { flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
+.tap.end { margin-right: -10px; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* The steps before the feed: one centered column. Groups 32 apart, 16 inside, a title and its line 4. */
+.center { min-height: 100vh; padding: 48px var(--gutter); display: flex; align-items: center; justify-content: center; }
+.signin { width: 100%; max-width: var(--signin); display: flex; flex-direction: column; align-items: center; gap: 32px; text-align: center; }
+.signin .group { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.signin .head2 { display: flex; flex-direction: column; gap: 4px; }
+.lines2 { display: flex; flex-direction: column; gap: 8px; }
+
+/* Member pane */
+.profile { padding: 24px var(--gutter) 0; display: flex; flex-direction: column; gap: 16px; }
+.pair { display: flex; flex-direction: column; gap: 4px; }
+.field { display: flex; flex-direction: column; gap: 8px; }
+.field-head { display: flex; justify-content: space-between; gap: 8px; }
+.input { display: block; width: 100%; height: 44px; padding: 12px 16px; border: 0; border-radius: var(--field); background: var(--quiet); font: inherit; line-height: 20px; color: var(--ink); resize: none; }
+textarea.input { height: 84px; }
+.space { height: 24px; }
+
+/* Loading: quiet bars where the first posts will be. */
+.sk { display: flex; gap: var(--avatar-gap); padding: var(--post-top) var(--gutter) 12px; border-bottom: 1px solid var(--quiet); }
+.sk .bars { flex: 1; display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
+.sk .bar { height: 12px; border-radius: 6px; background: var(--quiet); }
+.sk .bar.short { width: 96px; }
+.sk .bar.mid { width: 60%; }
+.sk .av { box-shadow: none; margin-top: 4px; }
+
+/* Picture viewer */
+.viewer { position: fixed; inset: 0; padding: 16px; background: rgb(0 0 0 / 0.88); color: #f0f1e9; display: flex; flex-direction: column; gap: 16px; z-index: 2; }
+.viewer header, .viewer .stage { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.viewer .stage { flex: 1; min-height: 0; }
+.viewer .stage img { flex: 0 1 auto; min-width: 0; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--card); margin: 0 auto; }
+.viewer .round { flex: none; width: 44px; height: 44px; border-radius: 50%; background: rgb(37 52 43 / 0.76); box-shadow: inset 0 0 0 1px rgb(240 241 233 / 0.14); display: flex; align-items: center; justify-content: center; }
+.viewer .round:disabled { opacity: 0.4; cursor: default; }
+/* The post under the picture, at a post's text width in the feed so lines stay readable, and three lines at most. */
+.viewer footer { width: fit-content; max-width: min(100%, calc(var(--column) - var(--text-column) - var(--gutter))); margin: 0 auto; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+
+/* Writing. The feed's composer is one 64-high row until something is typed; then its tools drop under the text. */
+.composer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px var(--avatar-gap); padding: 12px var(--gutter); border-bottom: 1px solid var(--line); }
+.composer > .av { align-self: flex-start; }
+.write { flex: 1; min-width: 0; min-height: 40px; padding: 9px 0; border: 0; outline: 0; resize: none; background: none; font: inherit; color: var(--ink); overflow-y: auto; }
+.write::placeholder { color: var(--secondary); }
+.tools { display: flex; align-items: center; gap: 12px; }
+/* Once open, the text has the first line to itself, and what follows starts at the text column. */
+.composer.open .write { flex-basis: calc(100% - var(--avatar) - var(--avatar-gap)); }
+.composer.open .tools, .suggest, .thumbs, .poll-fields { flex: 0 0 calc(100% - var(--avatar) - var(--avatar-gap)); margin-left: calc(var(--avatar) + var(--avatar-gap)); }
+.tool-icons { display: flex; align-items: center; }
+.tool-icons.start, .tap.start { margin-left: -12px; }
+.tap.lit { border-radius: 50%; background: var(--press); }
+.tap:disabled { opacity: 0.4; cursor: default; }
+.suggest { max-width: 304px; border-radius: var(--card); box-shadow: inset 0 0 0 1px var(--outline); overflow: hidden; }
+.suggest button { width: 100%; height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 8px; text-align: left; }
+.suggest button[aria-selected="true"] { background: var(--quiet); }
+.thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+.thumb { position: relative; width: 140px; height: 140px; border-radius: var(--card); background: var(--quiet); box-shadow: inset 0 0 0 1px var(--ring); display: flex; align-items: center; justify-content: center; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--card); }
+.thumb .tap { position: absolute; top: -4px; right: -4px; }
+.dot { width: 24px; height: 24px; border-radius: 50%; background: var(--action); color: var(--action-ink); display: flex; align-items: center; justify-content: center; }
+
+/* A reply is written in a glass card under the post it answers. The pill sits 12 from the card's corner: 28 - 12 = 16. */
+.reply { flex: none; padding: 0 var(--gutter) var(--gutter); }
+.card-form { padding: 8px 12px 8px 16px; gap: 8px; border: 0; border-radius: var(--glass-card); background: var(--glass); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); box-shadow: inset 0 0 0 1px var(--ring), 0 8px 24px var(--shadow); }
+.card-form.open .write, .card-form.open .tools, .card-form .suggest, .card-form .thumbs { flex-basis: 100%; margin-left: 0; }
+/* Whom a reply's own pane answers, on the card's first line: 16 from the top, as from the left, clear of the 28 corner. */
+.card-form .replying { flex-basis: 100%; padding-top: 8px; }
+.card-form .thumb { width: 64px; height: 64px; }
+.spin { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--outline); border-top-color: var(--secondary); animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+
+/* Your own opened post's Delete, at the row's trailing edge. */
+.end-act { margin-left: auto; height: 44px; display: flex; align-items: center; gap: 16px; }
+button.end-act, .confirm button { height: 44px; }
+
+/* Activity that arrived since you last looked. */
+.fresh { background: var(--press); }
+
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: 448px; padding: 12px 16px; border-radius: var(--glass-card); background: var(--action); color: var(--action-ink); box-shadow: 0 8px 24px var(--shadow); z-index: 3; }
+
+/* The code to scan. Always dark on light, whatever the theme: cameras read it that way. */
+.qr { width: var(--code); height: var(--code); padding: 24px; border-radius: var(--glass-card); background: #fdfbf7; }
+.qr svg { display: block; width: 100%; height: 100%; fill: #0a2f1d; }
+.qr.small { width: var(--code-small); height: var(--code-small); padding: 12px; border-radius: var(--card); }
+
+/* A quieter button: Mute and Try Again on a member's page. */
+.btn.quiet { background: var(--quiet); color: var(--ink); }
+
+/* Onboarding (joining, the done page, a new passkey, a dead invite, /app-signin): FatlineStyle tokens, phone-sized (32px margin, 96px top) and centered 400px column on desktop. */
+.ob { min-height: 100vh; min-height: 100svh; padding: 96px 32px 32px; background: var(--paper); color: var(--ink); display: flex; flex-direction: column; align-items: center; }
+.ob-col { width: 100%; max-width: 400px; display: flex; flex-direction: column; align-items: center; text-align: center; overflow-wrap: anywhere; }
+/* The join form starts higher on a phone, so its button stays above the keyboard. */
+@media (max-width: 639px) { .ob:has(.ob-form) { padding-top: 24px; } }
+@media (min-width: 640px) { .ob { padding: 32px; justify-content: center; } }
+.ob-mark .mark { width: 72px; height: 72px; border-radius: 22px; font-size: 40px; line-height: 72px; }
+.ob-disp { margin: 32px 0 0; font-size: 34px; line-height: 41px; font-weight: 600; letter-spacing: -0.8px; color: var(--ink); }
+.ob-det { text-wrap: balance; margin: 8px 0 0; font-size: 16px; line-height: 24px; color: var(--secondary); }
+.ob-form { width: 100%; margin-top: 32px; display: flex; flex-direction: column; }
+.ob-fld { width: 100%; height: 44px; border-radius: 12px; background: var(--quiet); padding: 0 16px; display: flex; align-items: center; gap: 4px; }
+.ob-fld:focus-within { outline: 2px solid var(--action); outline-offset: 2px; }
+.ob-fld .at { color: var(--secondary); font-size: 16px; line-height: 24px; }
+.ob-fld input { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; outline: 0; background: transparent; font: 400 16px/24px Inter, -apple-system, system-ui, sans-serif; color: var(--ink); }
+.ob-fld .ok { color: var(--mention); display: flex; }
+.ob-meta { margin: 8px 0 0; font-size: 13px; line-height: 18px; color: var(--secondary); }
+.ob-step .ob-meta { margin-top: 0; }
+.ob-step { width: 100%; margin-top: 32px; display: flex; flex-direction: column; gap: 12px; }
+.ob-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--action); color: var(--action-ink); font: 600 16px/24px Inter, -apple-system, system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.ob-btn:disabled { background: var(--quiet); color: var(--secondary); cursor: default; }
+.ob-btn.out { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--outline); }
+.ob-btn.quiet { background: transparent; color: var(--ink); }
+.ob-fn { width: 100%; margin: 0; text-align: center; font-size: 13px; line-height: 18px; color: var(--secondary); }
+.ob-fn.ob-err { color: var(--danger); }
+
+/* Polls: bars with faces and counts, composer option fields, and the who-voted sheet. */
+.poll { margin-top: 4px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.poll-bars { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.poll-bar { position: relative; width: 100%; min-height: var(--poll-bar); padding: 8px 12px; border-radius: var(--card); display: flex; align-items: center; gap: 8px; text-align: left; overflow: hidden; }
+.poll-bar::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--outline); opacity: 0; pointer-events: none; transition: opacity var(--poll-outline) ease-out; z-index: 2; }
+.poll-bar.open::after { opacity: 1; }
+.poll-bar.mine { cursor: default; }
+.poll-fill { position: absolute; inset: 0 auto 0 0; border-radius: var(--card); background: var(--quiet); transition: width var(--poll-fill) ease-out; }
+.post.picked .poll-fill { background: var(--press); }
+.poll-bar.mine .poll-fill { background: var(--outline); }
+.poll-label { position: relative; z-index: 1; flex: 1; min-width: 0; font-size: var(--post); line-height: var(--post-line); overflow-wrap: anywhere; }
+.poll-count { position: relative; z-index: 1; flex: none; min-width: var(--poll-count); text-align: right; font-size: var(--post); line-height: var(--post-line); font-variant-numeric: tabular-nums; }
+.poll-bar.mine .poll-label, .poll-bar.mine .poll-count { font-weight: 600; }
+.poll-faces { position: relative; z-index: 1; flex: none; display: flex; }
+.poll-faces .person { box-shadow: 0 0 0 var(--face-ring) var(--paper); }
+.post.picked .poll-faces .person { box-shadow: 0 0 0 var(--face-ring) var(--press), 0 0 0 var(--face-ring) var(--paper); }
+.poll-faces .person + .person { margin-left: calc(-1 * var(--face-overlap)); }
+.poll-total { line-height: 20px; font-variant-numeric: tabular-nums; }
+button.poll-total:hover { text-decoration: underline; text-decoration-color: var(--outline); text-underline-offset: 2px; }
+.poll-fields { display: flex; flex-direction: column; gap: 8px; }
+.poll-option { width: 100%; height: 44px; padding: 0 12px; border: 0; border-radius: var(--card); background: none; box-shadow: inset 0 0 0 1px var(--outline); font: inherit; color: var(--ink); }
+.poll-option::placeholder { color: var(--secondary); }
+@media (prefers-reduced-motion: reduce) { .poll-bar::after, .poll-fill { transition: none; } }
+
+/* Who-voted sheet: centered dialog over the app, matching FatlineStyle tokens. */
+.sheet-back { position: fixed; inset: 0; padding: 24px var(--gutter); background: rgb(0 0 0 / 0.48); display: flex; align-items: center; justify-content: center; z-index: 2; }
+.sheet { width: 100%; max-width: var(--sheet); max-height: 80vh; border-radius: var(--card); background: var(--paper); box-shadow: 0 8px 24px var(--shadow), inset 0 0 0 1px var(--line); display: flex; flex-direction: column; overflow: hidden; }
+.sheet-body { padding: 8px var(--gutter) 24px; display: flex; flex-direction: column; gap: 16px; }
+.voters-group { display: flex; flex-direction: column; }
+.voters-head { padding: 8px 0 4px; display: flex; align-items: baseline; gap: 8px; }
+.voters-count { font-variant-numeric: tabular-nums; }
+.voter-row { min-height: 44px; display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; }
+.voter-sk { width: 112px; height: 14px; border-radius: 7px; background: var(--quiet); }
+
+/* Give the last 20px of Reply’s 64px slot to the heart. The count starts 4px after its icon
+   and opens the list independently. Long reply counts can still grow. */
+.acts > .act:has(+ .like) { width: 44px; min-width: min-content; }
+.act.like { width: auto; padding: 0 4px 0 20px; }
+.act.like-count { width: auto; min-width: 44px; }
+.voter-row .icon.filled { color: var(--action-lit); }
+
+/* Stories leave Home mounted, even when a narrow window needs the whole pane. */
+.rings { display: flex; align-items: center; gap: 4px; overflow-x: auto; padding: 16px 12px; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+.story-ring { flex: none; display: grid; width: 68px; justify-items: center; gap: 4px; font-size: 12px; line-height: 16px; }
+.story-ring .clip { max-width: 68px; }
+.ring-face { display: block; position: relative; padding: 4px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--outline); }
+.ring-face .av { --avatar: 52px; }
+.no-story .ring-face { box-shadow: none; }
+.unseen-story .ring-face { box-shadow: inset 0 0 0 2px var(--mention); }
+.current .ring-face, .story-ring:hover .ring-face { box-shadow: inset 0 0 0 3px var(--ink); }
+.ring-face b { position: absolute; bottom: 0; right: 0; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--paper); background: var(--action); color: var(--action-ink); font-size: 16px; line-height: 20px; }
+/* Over the +, 4 past it on every side, and clear of the face's middle, which plays your story. */
+.story-own { flex: none; position: relative; }
+.story-add { position: absolute; top: 32px; right: 0; width: 32px; height: 32px; border-radius: 50%; }
+.story-own:has(.story-add:hover) b, .no-story:hover b { background: var(--action-lit); }
+.story-pane { padding: var(--gutter); }
+.story-frame { position: relative; isolation: isolate; overflow: hidden; flex: 1; background: var(--forest); color: var(--forest-ink); display: flex; flex-direction: column; border-radius: var(--card); }
+.story-art, .story-frame::before { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+.story-frame::before { content: ""; z-index: -1; background: linear-gradient(#06180ecc, transparent 24%, transparent 40%, #020f08cc 82%, #020f08ed); }
+.story-progress { display: flex; gap: 4px; margin: 16px 16px 0; }
+.story-progress span { flex: 1; background: #fff5; height: 3px; }
+.story-progress i { display: block; height: 100%; background: currentColor; }
+.story-frame header, .story-frame footer div, .story-frame footer form { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.story-frame header { padding: 8px var(--gutter); font-size: 14px; }
+.story-frame footer { flex: none; display: grid; gap: 8px; padding: var(--gutter); font-size: 14px; }
+.story-frame .tap, .story-action { background: #0004; border-radius: var(--glass-card); }
+.story-action { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; gap: 8px; }
+.story-frame button:disabled { opacity: .45; cursor: default; }
+.story-frame button:hover:enabled { background: #fff3; }
+.story-frame input:not([hidden]) { flex: 1; width: 0; min-width: 0; border: 1px solid #fff9; padding: 0 16px; height: 44px; background: #0003; color: inherit; border-radius: var(--glass-card); font: inherit; }
+.story-frame input::placeholder, .story-frame textarea::placeholder { color: #fffe; }
+.story-frame small { font-size: 13px; line-height: 20px; }
+.story-copy, .story-draft { margin: auto 0; padding: 16px; text-align: center; font-size: 24px; line-height: 32px; font-weight: 600; overflow-wrap: anywhere; overflow-y: auto; text-shadow: 0 1px 8px #000a; }
+.story-copy.with-photo { margin-bottom: 0; text-align: left; font-size: 22px; line-height: 28px; background: linear-gradient(transparent,#0005); }
+.story-draft { background: #0005; }
+.story-draft textarea { width: 100%; font: inherit; color: inherit; border: 0; background: none; resize: none; }
+.story-views { position: absolute; inset: 0; background: var(--paper); color: var(--ink); padding: var(--gutter); }
+.story-views header { padding: 0; }
+@media (max-width: 980px) {
+  .pane:is(.story-pane, .member-pane, [aria-label="Post"], [aria-label="Profile"]) { position: fixed; inset: 0 0 0 auto; width: min(100%, var(--pane)); background: var(--paper); z-index: 2; box-shadow: 0 0 24px var(--shadow); }
+}
+
+.ob-mark .mark { margin: 0; }
+.ob-form .ob-meta { min-height: 24px; text-align: left; }
+.ob-quiet, .ob-help { min-height: 44px; display: grid; place-items: center; color: var(--secondary); font-size: 13px; }
+.ob-help { position: absolute; top: 16px; right: 16px; width: 44px; border-radius: 50%; background: var(--quiet); font-size: 20px; }
+.ob-code { margin-top: 32px; display: grid; justify-items: center; gap: 8px; }
+
+/* Web sign-in. The QR stays on white, including the light version of the network picture. */
+.sign-in { justify-content: center; padding: var(--gutter); }
+.sign-in .ob-col { max-width: var(--sign-in-width); }
+.sign-in .ob-disp { margin: 0; text-wrap: balance; }
+.sign-in .ob-btn:enabled:hover { background: var(--action-lit); }
+.sign-in .ob-code { width: 100%; gap: var(--gutter); }
+.sign-in .meta { order: -1; width: 100%; display: flex; align-items: center; gap: var(--gutter); font-size: 14px; line-height: var(--post-line); }
+.sign-in .meta::before, .sign-in .meta::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.sign-in .qr { position: relative; display: grid; place-items: center; width: var(--sign-in-code); height: var(--sign-in-code); padding: var(--gutter); border-radius: var(--sign-in-radius); background: var(--sign-in-white); box-shadow: 0 0 0 1px var(--line); }
+.sign-in .qr img { position: absolute; width: var(--avatar); height: var(--avatar); border-radius: var(--sign-in-radius); background: var(--sign-in-white); box-shadow: 0 0 0 var(--sign-in-border) var(--sign-in-white); }
+.sign-in .qr img[hidden] { display: none; }
+@media (max-width: 360px) {
+  .sign-in .ob-disp { font-size: 28px; line-height: 34px; }
+}
+.ob-card { width: min(100%, var(--sheet)); border: 0; border-radius: var(--glass-card); padding: 0; background: var(--paper); color: var(--ink); }
+.ob-card > div { display: grid; gap: 16px; padding: 24px; }
+.ob-card::backdrop { background: rgb(0 0 0 / 0.32); }
+.ob-btn { height: auto; min-height: 44px; padding-block: 8px; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .ob-card { margin: auto auto 0; max-width: 100%; border-radius: var(--glass-card) var(--glass-card) 0 0; }
+}
+.acts .bookmark { margin-left: auto; width: 44px; justify-content: flex-end; }
+.acts .confirm + .bookmark { margin-left: 0; }
+.undo { color: inherit; font-weight: 600; margin-left: 16px; }
+.find { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.find label, .find > div, .find button, .motion span { display: flex; align-items: center; gap: 8px; }
+.find label { border-radius: var(--card); height: 44px; padding: 0 12px; background: var(--quiet); }
+.find input { flex: 1; min-width: 0; border: none; background: transparent; font: inherit; color: inherit; }
+.find > div { margin-top: 8px; flex-wrap: wrap; }
+.find button, .find select { border: none; font: inherit; font-size: 14px; height: 36px; background: var(--quiet); color: inherit; border-radius: var(--glass-card); padding: 0 12px; max-width: 100%; }
+.find button[aria-pressed=true] { background: var(--action); color: var(--action-ink); }
+.motion { position: relative; }
+.motion video { width: 100%; height: 100%; object-fit: cover; }
+.motion span { position: absolute; bottom: 8px; left: 8px; font-size: 12px; padding: 4px 8px; border-radius: var(--card); color: white; background: #071a19bb; }
+
+/* Member profile. The same quiet capsule sits on a full-height target for Mute and Unmute. */
+.member-history { --target: 44px; --underline: 3px; --profile-gap: 12px; overflow-wrap: anywhere; }
+.member-intro { padding: var(--gutter) var(--gutter) var(--avatar-gap); }
+.member-name, .member-meta, .member-tabs { display: flex; align-items: center; gap: var(--profile-gap); }
+.member-name > div { min-width: 0; }
+.member-intro .text { margin-top: var(--profile-gap); }
+.member-meta { min-height: var(--target); justify-content: space-between; }
+.member-meta button, .member-meta a, .member-tabs button, .member-more { display: grid; place-items: center; min-height: var(--target); }
+.member-meta button span { min-width: var(--activity-picture); }
+.member-tabs { gap: 0; box-shadow: inset 0 -1px var(--line); }
+.member-tabs button { flex: 1; color: var(--secondary); font-weight: 600; }
+.member-tabs button[aria-pressed=true] { color: var(--ink); }
+.member-tabs span { position: relative; }
+.member-tabs button[aria-pressed=true] span::after {
+  content: ""; position: absolute; inset: auto 0 calc(-1 * var(--profile-gap)); height: var(--underline); border-radius: var(--card); background: var(--action);
+}
+.member-more { margin: auto; }
+
+/* Set Up and welcome-back pages with a Fatline account (JoinStep's own rules are below). Gaps are 12 between
+   controls, 16 or 24 inside a group and --part between groups, measured from the letters (text-box). */
+.ob.join { --part: 48px; padding: 0 32px; }
+.join-top h1, .join-top p { text-box: trim-both cap alphabetic; }
+.join-page { width: 100%; max-width: 400px; min-height: 100vh; min-height: 100svh; padding: 16px 0 15px; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.join-top { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; }
+.join-top .mark { width: 112px; height: 112px; margin: 0; border-radius: 34px; font-size: 56px; line-height: 112px; }
+.join-top h1 { margin: 24px 0 0; font-size: 40px; line-height: 48px; font-weight: 600; letter-spacing: -0.8px; }
+.join-top > p { margin: 24px 0 0; font-size: 20px; line-height: 28px; color: var(--secondary); text-wrap: balance; }
+.join-top.done { justify-content: center; }
+.join-top.done .mark { width: 96px; height: 96px; border-radius: 29px; line-height: 96px; }
+.join-top.done h1 { margin-top: 24px; text-wrap: balance; font-size: 34px; line-height: 41px; }
+.join-top.done > .ob-det { margin-top: 16px; font-size: 16px; line-height: 20px; }
+/* JoinStep. The icon and title hang from one line and the main button stands on another, on every page of it,
+   so nothing moves between them. Under the main button there's always room for one more. */
+.join-step { --h: 100svh; position: relative; width: 100%; max-width: 400px; min-height: 100vh; min-height: var(--h); padding: max(16px, calc((var(--h) - 441px) / 2)) 0 24px; display: flex; flex-direction: column; overflow-wrap: anywhere; font-size: 16px; line-height: 24px; }
+.join-step .join-back { position: absolute; top: 16px; left: 0; }
+.join-step > header { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.join-step > header .mark { width: 96px; height: 96px; margin: 0; border-radius: 29px; }
+.join-step h1 { margin: 24px 0 0; font-size: 34px; line-height: 41px; font-weight: 600; letter-spacing: -0.8px; text-wrap: balance; }
+.join-step > header .mark text { font: 600 58px Inter, -apple-system, system-ui, sans-serif; letter-spacing: -1px; }
+.join-mid { flex: 1; text-align: center; }
+.join-say { margin: 8px 0 0; text-wrap: balance; color: var(--secondary); }
+.join-say:empty { display: none; }
+.join-say > button { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; }
+.join-mid.field { display: grid; grid-template: 1fr auto 1fr / minmax(0, 1fr); }
+.join-mid.field .join-say { margin-top: 4px; }
+.join-mid.field .join-about { margin-top: 8px; padding-bottom: 8px; }
+.join-say.ob-err, .join-line .ob-err { color: var(--danger); }
+.join-step > footer { width: 100%; min-height: 100px; display: flex; flex-direction: column; gap: 12px; }
+.join-step > footer button:not(.ob-btn) { min-height: 44px; padding: 0; border: 0; background: none; font: 400 16px/24px Inter, -apple-system, system-ui, sans-serif; color: var(--ink); cursor: pointer; }
+.join-step.typing { padding: 16px 0; }
+.join-step.typing .join-about { visibility: hidden; height: 0; padding: 0; }
+.join-step.typing > footer { min-height: 0; }
+.join-step.tight > header .mark { display: none; }
+.join-step.tight h1 { margin-top: 0; }
+.join-step.typing > footer > .ob-btn ~ * { display: none; }
+.join-step .ob-code { margin: 16px 0 0; }
+.join-step .ob-code .qr { width: 128px; height: 128px; margin: 0 auto; }
+.join-step .ob-code .meta { margin: 8px 0 0; font-size: 16px; line-height: 24px; }
+.join-step .ob-btn { padding-inline: 8px; }
+@media (max-width: 359px) { .ob.join { padding: 0 24px; } .join-step h1 { font-size: 28px; } }
+.join-foot { width: 100%; margin-top: auto; padding-top: 24px; min-height: 175px; display: flex; flex-direction: column; gap: 12px; }
+.join-line { min-height: 44px; margin-top: -5px; display: grid; place-items: center; text-align: center; font-size: 13px; line-height: 16px; color: var(--secondary); }
+.join-line p { margin: 0; }
+.join-line button { min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; }
+/* The two lines share the one line's 44 px, so the main button never moves. */
+.join-line p + p button { margin: -14px 0; }
+.join-back { width: 44px; height: 44px; margin: 0 0 0 -18px; padding: 0; border: 0; background: none; color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+@media (max-width: 639px) and (min-height: 720px) { .ob.join { --part: 64px; } }
+@media (max-height: 640px) { .ob.join { --part: 32px; } }
+@media (max-height: 560px) { .ob.join { --part: 24px; } .join-top .mark { width: 96px; height: 96px; border-radius: 29px; font-size: 48px; line-height: 96px; } }
+.how { gap: 0 !important; text-align: left; }
+.how header { display: flex; align-items: center; justify-content: space-between; }
+.how h2 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.4px; }
+.how-x { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: var(--quiet); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.how p { margin: 4px 0 0; font-size: 16px; line-height: 20px; color: var(--secondary); }
+.how section { margin-top: 24px; display: flex; gap: 12px; }
+.how section .icon { flex: none; }
+.how h3 { margin: 0; font-size: 16px; line-height: 20px; font-weight: 600; }
+.how section p { margin-top: 8px; }
+.how footer { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--outline); font-size: 16px; line-height: 20px; color: var(--secondary); }
+@media (min-width: 640px) {
+  .join-page { min-height: 0; padding: 0; }
+  .join-top { flex: none; }
+  .join-foot { margin-top: 24px; }
+  .join-line.one { margin-top: -5px; }
+}

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>Fatline post link</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>$(FATLINE_LINK_SCHEME)</string>
+            </array>
+        </dict>
+    </array>
+    <key>FatlineBuildFeed</key>
+    <string>$(FATLINE_BUILD_FEED)</string>
+    <key>FatlinePushRelay</key>
+    <string>$(FATLINE_PUSH_RELAY)</string>
+    <key>FatlineTestFlightURL</key>
+    <string>$(FATLINE_TESTFLIGHT_URL)</string>
+    <key>FatlineAssociatedDomain</key>
+    <string>$(FATLINE_ASSOCIATED_DOMAIN)</string>
+    <key>FatlineAccountDomain</key>
+    <string>$(FATLINE_ACCOUNT_DOMAIN)</string>
+    <key>FatlineShareGroup</key>
+    <string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER).share</string>
+    <key>FatlineAppGroup</key>
+    <string>$(FATLINE_APP_GROUP)</string>
+    <key>NSUserActivityTypes</key>
+    <array>
+        <string>INSendMessageIntent</string>
+    </array>
+    <key>UIBackgroundModes</key>
+    <array>
+        <string>remote-notification</string>
+    </array>
+    <key>NSCameraUsageDescription</key>
+    <string>In-app camera for stories.</string>
+    <key>NSPhotoLibraryAddUsageDescription</key>
+    <string>Fatline saves a picture to your library when you choose Save Image.</string>
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
+    <key>UIAppFonts</key>
+    <array>
+        <string>Inter-Regular.ttf</string>
+        <string>Inter-SemiBold.ttf</string>
+    </array>
+    <key>UILaunchScreen</key>
+    <dict>
+        <key>UIColorName</key>
+        <string>SplashBackground</string>
+        <key>UIImageName</key>
+        <string>SplashMark</string>
+        <key>UIImageRespectsSafeAreaInsets</key>
+        <false/>
+    </dict>
+    <key>UIStatusBarHidden</key>
+    <true/>
+</dict>
+</plist>

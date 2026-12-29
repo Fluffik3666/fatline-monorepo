@@ -1,0 +1,45 @@
+# Fatline for iPhone
+
+A SwiftUI app in one Xcode project. [`Shared`](Shared) holds the network client, signing, the feed's rows and the styles; [`iPhone`](iPhone) holds the screens; [`iPhoneNotify`](iPhoneNotify) is the notification extension that opens each network's sealed notes; [`iPhoneShare`](iPhoneShare) posts links, photos and text from the system share sheet. The unit tests are in [`Tests`](Tests) and [`SharedTests`](SharedTests), and both run in the **iPhone** scheme's `iPhoneTests`.
+
+## Get it
+
+[Join the beta on TestFlight](https://testflight.apple.com/join/SnTSSbrE). It needs iOS 27 or later.
+
+## Build it
+
+You need Xcode 27.2 and an Apple Developer account, because the app keeps its keys in the Keychain, which needs a signed build. Everything below runs from this folder.
+
+```bash
+cp Signing.local.example.xcconfig Signing.local.xcconfig
+```
+
+Put your team ID and a bundle ID you own in that file. Git ignores it. Debug builds are called Fatline Dev and add `.dev` to the bundle ID, so they can sit next to a released copy with their own memberships.
+
+Three more settings there are optional. [`Signing.xcconfig`](Signing.xcconfig) explains each:
+
+- `FATLINE_PUSH_RELAY`: your push relay, deployed from [`push`](../push) for your bundle ID. Without it the app has no notifications.
+- `FATLINE_ASSOCIATED_DOMAIN`: the domain whose networks open post links in the app and use its own passkey sheet. Without it, networks sign in with the system's web sheet.
+- `FATLINE_TESTFLIGHT_URL`: your TestFlight join link, if you ship there, for Open TestFlight when a newer build is out.
+
+Open `Fatline.xcodeproj`, choose the **iPhone** scheme and a device or simulator, and run.
+
+To try it against networks on your own computer, run `npm run demo:phone` in [`network`](../network): it starts a few networks and prints the `xcrun simctl launch` line that opens Fatline Dev in them.
+
+### Share extension
+
+Open Fatline once after installing. The app places approved posting sessions in the `.share` extension’s Keychain access group, accessible only while the phone is unlocked. Device approval keys and PQ seeds stay in the app. The extension checks the account again before sending. A session that needs renewal asks you to open Fatline. Named development profiles and end-to-end tests leave the normal share destinations alone.
+
+From Safari, Photos or a text selection, choose Fatline from Share. Change the network in the title before posting. A photo goes to the selected network only after Post. The extension reuses the app’s metadata stripping and message signing. If a request loses its response, Retry sends the same signed bytes until the note or destination changes.
+
+## Test it
+
+Replace `SIMULATOR_NAME` with an iOS 27 simulator from `xcrun simctl list devices`. This also runs the UI tests, including the offline Home restore. The five-launch benchmark runs during performance and release checks. To include it locally, prefix the command with `TEST_RUNNER_FATLINE_LAUNCH_BENCH=1`.
+
+```bash
+xcodebuild test -project Fatline.xcodeproj -scheme iPhone -destination 'platform=iOS Simulator,name=SIMULATOR_NAME'
+```
+
+## Ship it
+
+The app ships through App Store Connect. Archive the **iPhone** scheme in Xcode and upload it from the Organizer.

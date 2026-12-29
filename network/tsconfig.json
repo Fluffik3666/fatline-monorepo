@@ -1,0 +1,43 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": [
+      "ES2023"
+    ],
+    "types": [
+      "node"
+    ],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "src/protocol",
+    "client",
+    "test"
+  ],
+  "exclude": [
+    "test/pool-entry.ts",
+    "test/fake-account.ts",
+    "test/web-lib.test.ts",
+    "test/web-accounts.test.ts",
+    "test/web-fatline.test.ts",
+    "test/web-pq.test.ts",
+    "test/resize-failures.test.ts",
+    "test/sizes-ahead.test.ts",
+    "test/admin-url.test.ts",
+    "test/moved.test.ts",
+    "test/isolate-memory.test.ts",
+    "test/schema.test.ts",
+    "test/meter.test.ts",
+    "test/poll-reads.test.ts",
+    "test/card.test.ts"
+  ]
+}

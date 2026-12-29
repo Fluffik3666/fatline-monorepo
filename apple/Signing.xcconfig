@@ -1,0 +1,27 @@
+// Who signs the app and what it's called. Copy Signing.local.example.xcconfig to
+// Signing.local.xcconfig, which Git ignores, and set your own values there.
+DEVELOPMENT_TEAM =
+FATLINE_BUNDLE_ID = com.example.fatline
+// Where TestFlight builds of the iPhone app check for a newer build, once a day. Empty means never.
+FATLINE_BUILD_FEED =
+// The push relay (push/ in this repo) that passes networks' notes to Apple for this bundle ID. Empty
+// means no push: Settings › Notifications says so. Write https:/$()/ so // doesn't start a comment.
+FATLINE_PUSH_RELAY =
+// The TestFlight join link this build is offered from, for Open TestFlight when a newer build is out.
+// Empty means no update link.
+FATLINE_TESTFLIGHT_URL =
+// The domain whose networks open post links in the app and use its own passkey sheet, as the
+// entitlements name it (applinks: and webcredentials:). Its apple-app-site-association file must list
+// your App ID. Networks elsewhere sign in with the system's web sheet.
+FATLINE_ASSOCIATED_DOMAIN = *.example.com
+// What opens the app from a link: the scheme that networks' pages use, and the domain whose https links it
+// takes. If you keep a Debug build beside your release build, give it others in your own settings, such as
+// FATLINE_LINK_SCHEME[config=Debug] = fatline-dev, so it never takes a link meant for the other.
+FATLINE_LINK_SCHEME = fatline
+FATLINE_LINK_DOMAIN = $(FATLINE_ASSOCIATED_DOMAIN)
+// The domain of the one passkey that signs in to every network under it, checked by an account service at
+// account.<domain>. That service isn't in this repo, so leave the placeholder, which turns it off: each
+// network then uses its own passkeys.
+FATLINE_ACCOUNT_DOMAIN = example.com
+
+#include? "Signing.local.xcconfig"

@@ -1,0 +1,9 @@
+{
+  "//": "Tests that run server code needing Cloudflare's types, as well as Node's. The root tsconfig leaves them out.",
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["@cloudflare/workers-types", "node"]
+  },
+  "include": ["pool-entry.ts", "../src/server/fonts.d.ts", "resize-failures.test.ts", "sizes-ahead.test.ts", "moved.test.ts", "isolate-memory.test.ts", "schema.test.ts", "meter.test.ts", "poll-reads.test.ts", "card.test.ts"],
+  "exclude": []
+}
