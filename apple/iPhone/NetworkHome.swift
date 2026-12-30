@@ -131,6 +131,8 @@ struct NetworkHome: View {
     @State private var lobbyIntroCovers = false
     /// The Fatline passkey for someone here since before it (`FatlineSetUp`).
     @State private var setUp = FatlineSetUp()
+    /// Set Up is over everything, because the network requires it.
+    @State private var setUpCovers = false
     @Namespace private var composeZoom
     /// The edge iPhone Duo's vertical bar is on, closed or open in landscape; nil on every other iPhone.
     /// There, Compose is an item in that bar.
@@ -167,7 +169,7 @@ struct NetworkHome: View {
     }
 
     private var feedInFront: Bool {
-        approved && tab == .home && !drawerOpen && !libraryOpen && !showingSettings && !composing
+        approved && tab == .home && !drawerOpen && !libraryOpen && !showingSettings && !composing && !setUpCovers
     }
 
     private var perfScreen: PerfMetric? {
@@ -189,6 +191,12 @@ struct NetworkHome: View {
             && pictureViewer.target == nil && model.lastRead != nil && model.notificationsAsked(membership.host)
             && model.linkedPost == nil && model.linkedInvite == nil && model.linkedSignInHost == nil
             && model.notificationOpening == nil && !model.hasUnsent(for: membership.host)
+    }
+
+    /// Writing something, with a post that didn't go, or in the Lobby: Set Up waits, even where it's required.
+    private var writesOrTalks: Bool {
+        if case .reply = currentPath.last { return true }
+        return composing || lobbyOnScreen || !model.writingReplies.isEmpty || model.hasUnsent(for: membership.host)
     }
 
     /// A post that didn't go waits for the composer here, and nothing is up that the composer would
@@ -355,13 +363,14 @@ struct NetworkHome: View {
         tabsAndDrawer
             .sheet(isPresented: $showingSettings) { settings }
             // After the first sign-in: iOS's notifications alert directly, with the level at Twice a day.
-            .task(id: approved && homeInFront && !model.notificationsAsked(membership.host)) {
-                guard approved, homeInFront, !model.notificationsAsked(membership.host) else { return }
+            .task(id: approved && homeInFront && !setUpCovers && !model.notificationsAsked(membership.host)) {
+                guard approved, homeInFront, !setUpCovers, !model.notificationsAsked(membership.host) else { return }
                 model.askedNotifications(membership.host)
                 await PushCenter.shared.ask(for: membership.host)
             }
-            .modifier(LobbyIntro(covers: $lobbyIntroCovers))
+            .modifier(LobbyIntro(waits: setUp.isRequired(membership), covers: $lobbyIntroCovers))
             .modifier(FatlineSetUpAsk(membership: membership, setUp: setUp, clear: asksSetUp))
+            .modifier(FatlineSetUpRequired(membership: membership, setUp: setUp, busy: writesOrTalks, covers: $setUpCovers))
             .onChange(of: feedInFront, initial: true) { _, inFront in model.feedShows(membership.host, inFront) }
             .onChange(of: perfScreen, initial: true) { _, screen in HitchMonitor.shared.details.screen = screen }
             .onDisappear {
@@ -434,7 +443,7 @@ struct NetworkHome: View {
         .overlay(alignment: .top) { BookmarkNotice() }
         // People talking in the Lobby: a banner at the top, at most hourly.
         .modifier(LobbyTalkAlerts(lobbyOnScreen: lobbyOnScreen, covered: showingSettings || composing || watching != nil
-                                      || lobbyIntroCovers, open: openLobby))
+                                      || lobbyIntroCovers || setUpCovers, open: openLobby))
     }
 
     /// Activity's count: its news, and the pinned update row until Activity shows it.
@@ -626,12 +635,12 @@ struct NetworkHome: View {
             case .approved:
                 feed.screenshotHiddenScreen()
             case .pending:
-                NetworkStatusView(status: .pending, host: membership.host, button: "Check Again") {
+                NetworkStatusView(status: .pending, host: membership.host, button: "Check again") {
                     Platform.haptic(.tap)
                     Task { await model.checkAgain(membership.host) }
                 }
             case .refused:
-                NetworkStatusView(status: .refused, host: membership.host, removed: membership.removed, button: "Remove from This iPhone") {
+                NetworkStatusView(status: .refused, host: membership.host, removed: membership.removed, button: "Remove from this iPhone") {
                     model.forget(membership.host)
                 }
             }
@@ -1420,10 +1429,10 @@ struct NetworkPostRow: View {
             .contentShape(.rect)
             .fatlineRowButton(open, tint: $pressed)
             .accessibilityActions {
-                if let open { Button("Open Replies", action: open) }
+                if let open { Button("Open replies", action: open) }
                 if let replyAction, reply != nil { Button("Reply", action: replyAction) }
-                if !post.text.isEmpty { Button("Copy Text", action: copyText) }
-                if let openAuthor { Button("Show \(authorHandle)’s Profile", action: openAuthor) }
+                if !post.text.isEmpty { Button("Copy text", action: copyText) }
+                if let openAuthor { Button("Show \(authorHandle)’s profile", action: openAuthor) }
                 if isOwn {
                     Button("Delete…") { dialogs.confirmDelete(post) }
                 } else if !post.isFeedback {
@@ -1517,10 +1526,10 @@ struct NetworkPostRow: View {
             Button("Reply", systemImage: "arrowshape.turn.up.left", action: replyAction)
         }
         if !post.text.isEmpty {
-            Button("Copy Text", systemImage: "doc.on.doc", action: copyText)
+            Button("Copy text", systemImage: "doc.on.doc", action: copyText)
         }
         if let link = model.link(for: post) {
-            Button("Copy Link", systemImage: "link") {
+            Button("Copy link", systemImage: "link") {
                 UIPasteboard.general.string = link.absoluteString
                 Platform.haptic(.tap)
             }
@@ -1720,6 +1729,7 @@ struct NetworkThreadView: View {
     /// The post whose draft the card holds (`NetworkDrafts.reply`): what it answers, once its draft is read.
     @State private var draftFor: String?
     @FocusState private var replyFocused: Bool
+    @State private var replyID = UUID()
     /// The bottom took room while the thread was at its end, so it's going back there.
     @State private var keepingEnd = false
     /// Every reply between the conversation's post and the open reply, once "Show more" above it is tapped.
@@ -1955,8 +1965,11 @@ struct NetworkThreadView: View {
         .onChange(of: choosingPhotos) { _, choosing in
             if !choosing { replyFocused = true }
         }
+        .onAppear { if writing { model.writingReplies.insert(replyID) } }
+        .onDisappear { model.writingReplies.remove(replyID) }
         // Closing the card with nothing in it goes back to answering the open post, and lets the screen go.
         .onChange(of: writing) { _, writing in
+            if writing { model.writingReplies.insert(replyID) } else { model.writingReplies.remove(replyID) }
             if !writing {
                 target = nil
                 replyScreen = nil
@@ -2613,7 +2626,7 @@ private struct NetworkReplyBar: View {
             photo
                 .buttonStyle(.plain)
                 .disabled(!canAddPhoto)
-                .accessibilityLabel(canAddPhoto ? "Add Photo" : "Add Photo. \(photoLimit)")
+                .accessibilityLabel(canAddPhoto ? "Add photo" : "Add photo. \(photoLimit)")
                 .accessibilityIdentifier("network-reply-photo")
             Spacer(minLength: FatlineStyle.itemGap)
             if count >= limit - 30 {
@@ -2639,8 +2652,8 @@ private struct NetworkReplyBar: View {
     @ViewBuilder private var photo: some View {
         if canPaste {
             Menu {
-                Button("Photo Library", systemImage: "photo.on.rectangle", action: addPhoto)
-                Button("Paste Picture", systemImage: "doc.on.clipboard", action: pastePicture)
+                Button("Photo library", systemImage: "photo.on.rectangle", action: addPhoto)
+                Button("Paste picture", systemImage: "doc.on.clipboard", action: pastePicture)
             } label: {
                 photoGlyph
             }

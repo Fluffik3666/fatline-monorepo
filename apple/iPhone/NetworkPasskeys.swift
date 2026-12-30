@@ -91,7 +91,7 @@ struct NetworkPasskeysView: View {
         .fatlineBottomAction(gutter: FatlineStyle.gutter) {
             if canAdd {
                 Button(action: add) {
-                    Text(working ? "Saving…" : "Add a Passkey").frame(maxWidth: .infinity)
+                    Text(working ? "Saving…" : "Add a passkey").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(FatlinePrimaryButton(isWorking: working))
                 .disabled(working || (passkeys?.count ?? 0) >= 10)
@@ -114,7 +114,7 @@ struct NetworkPasskeysView: View {
     private func checkPart(count: Int) -> some View {
         VStack(alignment: .leading, spacing: FatlineStyle.itemGap) {
             Button(action: check) {
-                Text(checking ? "Checking…" : count == 1 ? "Check This Passkey" : "Check a Passkey").frame(maxWidth: .infinity)
+                Text(checking ? "Checking…" : count == 1 ? "Check this passkey" : "Check a passkey").frame(maxWidth: .infinity)
             }
             .buttonStyle(FatlineOutlineButton(fills: true))
             .disabled(checking || working)

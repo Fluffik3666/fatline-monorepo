@@ -208,7 +208,7 @@ struct NetworkDrawer: View {
                 }
             }
             Divider()
-            Button("Add Network", systemImage: "plus", action: actions.addNetwork)
+            Button("Add network", systemImage: "plus", action: actions.addNetwork)
                 .accessibilityIdentifier("drawer-add-network")
         } label: {
             HStack(spacing: FatlineStyle.groupGap) {

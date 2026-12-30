@@ -324,7 +324,7 @@ struct NetworkLibrary: View {
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
-                    Button("Remove from Recent", systemImage: "trash", role: .destructive) {
+                    Button("Remove from recent", systemImage: "trash", role: .destructive) {
                         model.bookmarks.forget(search: term)
                     }
                 }

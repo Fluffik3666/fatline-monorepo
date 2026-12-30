@@ -104,7 +104,7 @@ struct NetworkMenu<MenuLabel: View>: View {
                 }
             }
             Section {
-                Button("Add Network", systemImage: "plus") {
+                Button("Add network", systemImage: "plus") {
                     Platform.haptic(.tap)
                     addNetwork()
                 }

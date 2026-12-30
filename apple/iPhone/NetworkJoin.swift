@@ -113,7 +113,7 @@ struct SignInScreen: View {
             .sheet(isPresented: $missing) { MissingNetworkSheet { go(.address) } }
             .confirmationDialog("Forget \(removing?.title ?? "network") on all devices?", isPresented: Binding(
                 get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { choice in
-                Button("Forget Network", role: .destructive) { forget(choice) }
+                Button("Forget network", role: .destructive) { forget(choice) }
             } message: { _ in Text("Your membership and passkey stay intact.") }
             .onChange(of: address) { error = nil; olderHost = nil }
             .onChange(of: username) { error = nil }
@@ -172,7 +172,7 @@ struct SignInScreen: View {
         SignInHero(title: "Welcome to Fatline", detail: "New here? Open your invite link.") {
             FatlineHeroMark()
         } trouble: { trouble } actions: {
-            signInButton("Sign In", id: "welcome-sign-in", action: signInFromWelcome)
+            signInButton("Sign in", id: "welcome-sign-in", action: signInFromWelcome)
             SignInLink("Can’t sign in?") { missing = true }
                 .accessibilityIdentifier("sign-in-help")
         }
@@ -192,9 +192,9 @@ struct SignInScreen: View {
         let look = looks[choice.host]
         let named = NetworkChoice(host: choice.host, name: choice.name ?? look?.name)
         return SignInHero(title: named.title, detail: "Sign in to open it on this iPhone.") {
-            NetworkMark(name: named.title, icon: look?.icon, iconDark: look?.iconDark, size: FatlineStyle.welcomeHeroMark)
+            NetworkMark(name: named.title, icon: look?.icon, iconDark: look?.iconDark, known: look != nil, size: FatlineStyle.welcomeHeroMark)
         } trouble: { trouble } actions: {
-            signInButton("Sign In", id: "network-sign-in") { run { try await performSignIn(host: choice.host) } }
+            signInButton("Sign in", id: "network-sign-in") { run { try await performSignIn(host: choice.host) } }
             // Holds the link's place, so the button is where it is everywhere else.
             Color.clear.frame(height: FatlineStyle.buttonHitHeight)
         }
@@ -203,7 +203,7 @@ struct SignInScreen: View {
 
     private func invitePage(_ offer: Offer) -> some View {
         SignInHero(title: offer.title, detail: "You’re invited to join.") {
-            NetworkMark(name: offer.title, icon: offer.look?.icon, iconDark: offer.look?.iconDark, size: FatlineStyle.welcomeHeroMark)
+            NetworkMark(name: offer.title, icon: offer.look?.icon, iconDark: offer.look?.iconDark, known: offer.look != nil, size: FatlineStyle.welcomeHeroMark)
         } trouble: { trouble } actions: {
             Button {
                 if let name = offer.name { join(offer, as: name) } else { take(offer.invite) }
@@ -275,7 +275,7 @@ struct SignInScreen: View {
 
     private func signInButton(_ title: String, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(working ? "Signing In…" : title, systemImage: "faceid").frame(maxWidth: .infinity)
+            Label(working ? "Signing in…" : title, systemImage: "faceid").frame(maxWidth: .infinity)
         }
         .buttonStyle(FatlinePrimaryButton(isWorking: working))
         .accessibilityIdentifier(id)
@@ -350,7 +350,7 @@ struct SignInScreen: View {
             .padding(.top, FatlineStyle.welcomeSection)
         } actions: {
             Button(action: submit) {
-                Label(working ? "Signing In…" : "Sign In with Passkey", systemImage: "faceid")
+                Label(working ? "Signing in…" : "Sign in with passkey", systemImage: "faceid")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(FatlinePrimaryButton(isWorking: working))

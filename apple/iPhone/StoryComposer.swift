@@ -200,7 +200,7 @@ struct StoryComposer: View {
                         .font(FatlineStyle.bodyStrong)
                         .foregroundStyle(FatlineStyle.storyText)
                 }
-                .accessibilityLabel("Write a Line")
+                .accessibilityLabel("Write a line")
                 .accessibilityIdentifier("story-line")
             }
         }
@@ -302,7 +302,7 @@ struct StoryComposer: View {
         }
         .buttonStyle(.plain)
         .disabled(sending)
-        .accessibilityLabel(whole ? "Fill the Screen" : "Show the Whole Picture")
+        .accessibilityLabel(whole ? "Fill the screen" : "Show the whole picture")
         .accessibilityIdentifier("story-whole")
     }
 
@@ -388,17 +388,17 @@ struct StoryComposer: View {
                     if hasCamera {
                         Button { shooting = true } label: { StoryTool(systemImage: "camera") }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("Take Picture")
+                            .accessibilityLabel("Take picture")
                             .accessibilityIdentifier("story-camera")
                     }
                     Button { choosing = true } label: { StoryTool(systemImage: "photo") }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Photo Library")
+                        .accessibilityLabel("Photo library")
                         .accessibilityIdentifier("story-photo")
                     if canPaste {
                         Button(action: paste) { StoryTool(systemImage: "doc.on.clipboard") }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("Paste Picture")
+                            .accessibilityLabel("Paste picture")
                             .accessibilityIdentifier("story-paste")
                     }
                 }
@@ -434,7 +434,7 @@ struct StoryComposer: View {
         }
         .buttonStyle(.plain)
         .disabled(sending)
-        .accessibilityLabel("Remove This Picture")
+        .accessibilityLabel("Remove this picture")
         .accessibilityIdentifier("story-remove")
     }
 
@@ -486,17 +486,17 @@ struct StoryComposer: View {
         .accessibilityLabel("Story \(index + 1) of \(pictures.count)")
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityActions {
-            if index > 0 { Button("Move Earlier") { pictures.swapAt(index, index - 1) } }
-            if index < pictures.count - 1 { Button("Move Later") { pictures.swapAt(index, index + 1) } }
+            if index > 0 { Button("Move earlier") { pictures.swapAt(index, index - 1) } }
+            if index < pictures.count - 1 { Button("Move later") { pictures.swapAt(index, index + 1) } }
         }
     }
 
     /// + at the end of the strip: more from Photos, the camera, or the clipboard.
     private var addMenu: some View {
         Menu {
-            Button("Photo Library", systemImage: "photo") { choosing = true }
-            if hasCamera { Button("Take Picture", systemImage: "camera") { shooting = true } }
-            if canPaste { Button("Paste Picture", systemImage: "doc.on.clipboard", action: paste) }
+            Button("Photo library", systemImage: "photo") { choosing = true }
+            if hasCamera { Button("Take picture", systemImage: "camera") { shooting = true } }
+            if canPaste { Button("Paste picture", systemImage: "doc.on.clipboard", action: paste) }
         } label: {
             Image(systemName: "plus")
                 .font(FatlineStyle.bigGlyph)
@@ -505,7 +505,7 @@ struct StoryComposer: View {
                 .glassEffect(.regular.interactive(), in: .rect(cornerRadius: FatlineStyle.storyThumbRadius, style: .continuous))
         }
         .disabled(preparing)
-        .accessibilityLabel("Add Pictures")
+        .accessibilityLabel("Add pictures")
         .accessibilityIdentifier("story-add-more")
     }
 

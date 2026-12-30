@@ -1,0 +1,10 @@
+# The app's passkey answers say they came from https://fatline.tech, so nothing here may run a script from
+# elsewhere, be framed, or ask for a passkey itself.
+/*
+  Permissions-Policy: publickey-credentials-get=(), publickey-credentials-create=()
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'
+  X-Content-Type-Options: nosniff
+
+/.well-known/apple-app-site-association
+  Content-Type: application/json
+  Cache-Control: public, max-age=3600

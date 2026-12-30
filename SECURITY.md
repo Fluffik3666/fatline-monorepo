@@ -4,7 +4,7 @@ Fatline holds the keys that sign your posts on private networks, so security rep
 
 ## Report a problem
 
-Please [report it privately](https://github.com/danromero/fatline-monorepo/security/advisories/new) instead of opening a public issue. Say whether it's the iPhone app, the web app or the network server, which version, and how to reproduce the problem.
+Please [report it privately](https://github.com/danromero/fatline-monorepo/security/advisories/new) instead of opening a public issue. Say whether it's the iPhone app, the web app, the network server or the account server, which version, and how to reproduce the problem.
 
 Only the latest version of the iPhone app and of the network server gets fixes.
 

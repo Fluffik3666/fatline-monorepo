@@ -1,0 +1,328 @@
+<!doctype html>
+<!-- Made by app-site from site.json and pages/. Edit those, then run site.py build. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="generator" content="app-site">
+  <title>Fatline Privacy</title>
+  <meta name="theme-color" content="#FDFBF7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121B16" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://fatline.tech/privacy">
+  <meta property="og:title" content="Fatline Privacy">
+  <meta property="og:image" content="https://fatline.tech/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <style>
+    @font-face {
+      font-family: Inter;
+      src: url("fonts/Inter-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: Inter;
+      src: url("fonts/Inter-SemiBold.woff2") format("woff2");
+      font-weight: 600;
+      font-display: swap;
+    }
+
+    /* The app's colors, from site.json. Change them there. */
+    :root {
+      color-scheme: light dark;
+      --paper: #FDFBF7;
+      --ink: #0A2F1D;
+      --secondary: #54635A;
+      --action: #0A2F1D;
+      --action-ink: #FDFBF7;
+      --outline: #C5CEC6;
+      --space-xxs: 4px;
+      --space-xs: 8px;
+      --space-m: 16px;
+      --space-l: 24px;
+      --space-xl: 32px;
+      --space-xxl: 48px;
+      --control: 44px;
+      --meta: 13px;
+      --mark: 128px;
+      --mark-radius: 32px;
+      --column: 400px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #121B16;
+        --ink: #F0F1E9;
+        --secondary: #AAB8AF;
+        --action: #C0D8C7;
+        --action-ink: #0A2F1D;
+        --outline: #506256;
+      }
+    }
+
+    * { box-sizing: border-box; margin: 0; }
+
+    body {
+      min-height: 100vh;
+      min-height: 100svh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-xxl) var(--space-m);
+      background: var(--paper);
+      color: var(--ink);
+      font: 400 16px/1.4 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-align: center;
+    }
+
+    main {
+      width: 100%;
+      max-width: var(--column);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .home { display: block; border-radius: var(--mark-radius); }
+
+    .mark {
+      display: block;
+      width: var(--mark);
+      height: var(--mark);
+      border-radius: var(--mark-radius);
+    }
+
+    h1 {
+      margin-top: var(--space-m);
+      font-size: 34px;
+      font-weight: 600;
+      line-height: 1.2;
+      letter-spacing: -0.8px;
+    }
+
+    /* One filled button, the first download. The rest are outlined. */
+    .download {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: var(--control);
+      margin-top: var(--space-l);
+      padding: 0 var(--space-l);
+      border-radius: calc(var(--control) / 2);
+      box-shadow: inset 0 0 0 1px var(--outline);
+      color: var(--ink);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .download.primary {
+      margin-top: var(--space-xl);
+      background: var(--action);
+      box-shadow: none;
+      color: var(--action-ink);
+    }
+    .download .detail { font-weight: 400; opacity: 0.72; }
+
+    .note {
+      margin-top: var(--space-xs);
+      color: var(--secondary);
+      font-size: var(--meta);
+    }
+
+    /* Long text reads better from a straight left edge. */
+    .text {
+      width: 100%;
+      margin-top: var(--space-l);
+      text-align: left;
+    }
+    .text h2 {
+      margin-top: var(--space-l);
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+    .text p, .text ul, .text ol { margin-top: var(--space-xs); }
+    .text > :first-child { margin-top: 0; }
+    .text ul, .text ol { padding-left: var(--space-m); }
+    .text li + li { margin-top: var(--space-xs); }
+    .text strong { font-weight: 600; }
+    .text a {
+      color: var(--ink);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* The row is 44 px tall for tapping, so the gap above it reads as 32 px. */
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      column-gap: var(--space-l);
+      margin-top: calc(var(--space-xl) - (var(--control) - var(--meta) * 1.4) / 2);
+    }
+
+    .links a,
+    .copy {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xxs);
+      min-height: var(--control);
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--secondary);
+      font: 400 var(--meta)/1.4 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .copy svg { flex: none; width: 14px; height: 14px; }
+    .copy .check { display: none; color: var(--ink); }
+    .copy.copied .squares { display: none; }
+    .copy.copied .check { display: block; }
+
+    a:active, button:active { opacity: 0.78; }
+    .download:not(.primary):hover { box-shadow: inset 0 0 0 1px var(--ink); }
+    .links a:hover, .copy:hover { color: var(--ink); }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+    .status {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    /* A page of text on a wide window: about 68 characters a line, of Bringhurst's 45 to 75, with
+       looser lines to match. A drawing keeps its size, so its labels stay the size of the text. */
+    @media (min-width: 640px) {
+      :root { --column: 544px; }
+      .text { margin-top: var(--space-xl); line-height: 1.5; }
+      .text h2 { margin-top: var(--space-xl); line-height: 1.5; }
+      .text figure svg { max-width: 400px; margin-inline: auto; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="home" href="./" aria-label="Fatline home">
+      <img class="mark" src="icon.png" width="128" height="128" alt="">
+    </a>
+
+    <h1>Privacy</h1>
+
+    <div class="text">
+      <p>Fatline is an iPhone app for small, private social networks. Each network is one server, run by its admin, and serves a web app at its own address. You join with an invite and a username, with no email and no phone number. On networks that use it, one Fatline account signs you in. The app and the web app have no analytics and no ads.</p>
+
+      <h2>On your iPhone</h2>
+      <ul>
+        <li>The app makes your keys on your iPhone, and their private halves never leave it. An account you open with an invite gets keys made for that network alone, and the network isn’t told which others you’re in.</li>
+        <li>The keys and your sign-in to each network are in the Keychain, set to stay on this iPhone. So are the keys that open your notifications.</li>
+        <li>The app also saves your networks’ names and addresses in Keychain. With iCloud Keychain on, your other devices can show them too. To stop saving them on this iPhone, open Settings, then Saved networks. Forget any already saved there first.</li>
+        <li>The app keeps a copy of each network’s feed, Activity, and members, so it opens at once, which iOS may clear. It keeps up to 150 MB of the pictures it shows, out of backups, and drops them when you take a network off this iPhone. It also keeps your drafts, the posts you saved, and your last five searches in each network, on this iPhone only.</li>
+        <li>A member with no photo shows a picture drawn from their username, made where it’s shown. Nothing is uploaded for it.</li>
+        <li>A network can keep names and pictures, or whole screens, out of screenshots and screen recordings. Its admins see everything.</li>
+        <li>Sign Out ends this iPhone’s key on that network, with its sign-in and notifications, and takes the network off this iPhone. Your other devices stay signed in.</li>
+        <li>Deleting the app deletes its files. iOS keeps an app’s Keychain, so the next install first clears your keys and sign-ins. Saved networks stay until you forget them.</li>
+        <li>Copy Report, in a network’s Settings under Debug and Run Checks, copies a short report to your clipboard for you to paste. It has the network’s name, the app’s version, the iOS version, your member number, what the checks found, and what the app did lately, as hosts, counts, and reasons. It has no keys, tokens, post text, or drafts.</li>
+      </ul>
+
+      <h2>What leaves your iPhone</h2>
+      <p>What you post goes to the network you post it on. What the app shows from a network, pictures included, comes from that network’s server.</p>
+      <ul>
+        <li>Each request names the app and its version, so a network can ask an old version to update.</li>
+        <li>While you write in the iPhone or Mac app, the app reads a link’s page to show its card. When you post, it uploads the page’s picture and sends the card with your post, so the network’s server doesn’t read the page unless you refresh the card from the web app. If a post of yours still has no card, the app tries the page again later. That site sees your IP address. The app sends it no cookies, and not Fatline’s name or your iPhone’s system version. For links posted from the web app, the network’s server reads the page’s Open Graph tags and copies its picture, since a browser can’t read other sites’ pages.</li>
+        <li>Passkeys are made and kept by iOS, in Passwords, which syncs them to your other devices. A network keeps only its own passkeys’ public keys, and nothing of your Fatline passkey.</li>
+        <li>Older versions of the app also ask fatline.tech for a list of what’s new and whether there’s a notice to show. Those requests carry nothing about your account.</li>
+        <li>Each time it starts, and at most once a day while it stays open, the app from TestFlight asks fatline.tech whether there’s a newer build. If you choose Open TestFlight, TestFlight updates it.</li>
+      </ul>
+
+      <h2>Your Fatline account</h2>
+      <p>One account and one passkey for every network that uses them. It’s kept by Fatline’s account server, account.fatline.tech, apart from the networks.</p>
+      <ul>
+        <li>Fatline can see your username, which of these networks you join, and when.</li>
+        <li>Fatline doesn’t see your posts. The admin of each network can.</li>
+        <li>Networks at fatline.tech addresses, such as 37 Club, run on the Cloudflare account of Dan Romero, who makes Fatline. So Dan can see every post on them.</li>
+        <li>On Dan’s networks, posts sent with @feedback, and the posts around them, are copied for Fatline to read. Errors and feedback, below, explains.</li>
+        <li>Fatline never gets your passkey or your face. It keeps the passkey’s public key, the name of the browser or device you made it on, when you made it, and when you last used it.</li>
+        <li>It never asks for your email or phone number.</li>
+        <li>A network learns an ID made for you there alone, your Fatline username, and the username you use there.</li>
+        <li>Networks with Fatline accounts trust the account server to say who you are. So whoever controls it could sign in as you on them.</li>
+        <li>The app talks to it when you sign in, join a network, or set up your Fatline passkey. In the web app, the network passes your sign-in on to it. It uses IP addresses only to limit requests.</li>
+        <li>Leaving a network takes it off your list. To delete your Fatline account, write to <a href="mailto:contact@fatline.tech">contact@fatline.tech</a>.</li>
+      </ul>
+
+      <h2>Private networks</h2>
+      <p>A private network is a small social network on one server, run by its admin under their own rules. It’s on the admin’s own Cloudflare account, or on Dan’s if its address ends in fatline.tech.</p>
+      <ul>
+        <li>Before you join, the app shows which network it is: its address, and the name and picture it gives itself. Reading those sends nothing about you.</li>
+        <li>Joining sends the invite, the username you pick, and the public key your iPhone made for that network. While you pick, the app asks the network whether each name is free.</li>
+        <li>The network stores what you do there: your posts, replies, likes, poll votes, and pictures; stories and who watched them, and Lobby lines, where it has them; your name, bio, and picture there; who you mute; and reports you file, with your note. Nothing is encrypted between members.</li>
+        <li>It also keeps the public halves of your keys, your passkeys’ public keys, your sign-ins for 30 days, the newest post you’ve seen, which app each sign-in uses, the names of your browsers and devices, when you made and last used each passkey, and counts of what you did each day for its limits: reads for 30 days, the rest for about two days.</li>
+        <li>Members can see when you were last active, and when you have the Lobby open.</li>
+        <li>Whoever holds the network’s Cloudflare account can read everything on it, including counts of how much each member reads. The admin can see everything posted, each report and who filed it, when each member last took part, and who has a passkey. The admin can delete any post, remove anyone, and make a welcome-back link that signs a device in as any member. The admin log records each one.</li>
+        <li>Before a picture goes up, the app turns it upright and writes it out again, so where it was taken and its other metadata stay behind. The server takes out metadata again. The links that load pictures expire: in the app after an hour or two, in a notification after a week.</li>
+        <li>A network keeps posts for as long as its admin chooses: for good, 30 days, or 14 days. Stories go after a day, with their likes, views, and pictures, and Lobby lines after a day. A picture nothing uses goes within a day.</li>
+        <li>Each network’s admin decides whether its server keeps request logs. Dan’s networks keep none, except one used for testing.</li>
+      </ul>
+
+      <h2>Errors and feedback</h2>
+      <ul>
+        <li>Share Diagnostics, in a network’s Settings, is off until you turn it on, and shows only on a network that collects them. With it on, the app sends those networks speed timings, crash and hang reports, and one line for each error it shows: its words, the request (such as POST /messages), the status, and the app’s version. Timings and crash reports also carry your iPhone’s model, and timings say whether you were on Wi-Fi or cellular. The network keeps both without your name, and the newest 1,000 error lines with it. None of them include your posts. Versions of the app from before this setting send them without asking.</li>
+        <li>Where the admin turns it on, a post that starts with @feedback is copied for the admin, with the posts above it, the posts they quote, and their pictures. The copy stays in the network’s database after the post is gone, until the admin has it deleted. Other members’ posts in it go when theirs do.</li>
+        <li>On Dan’s networks, such as 37 Club, an AI agent acts for Dan as admin. Among other things, it reads those copies and the error lines from the network’s database and helps Fatline sort them.</li>
+      </ul>
+
+      <h2>Leaving a network</h2>
+      <ul>
+        <li>Leaving deletes your posts, replies, likes, poll votes, stories, Lobby lines, and pictures; your views of others’ stories; your name, bio, and picture there; who you mute, and others’ mutes of you; the reports you filed; and your passkeys, sign-ins, and notification IDs. Your keys end, so nothing can sign in or post with them again.</li>
+        <li>Where others replied to a post of yours, it stays as an empty placeholder, with no text or pictures, so their replies keep their place. It goes when they do.</li>
+        <li>The network keeps its record for moderation: reports others filed about your posts, with their notes; your @feedback copies; the error lines your app sent; and the admin log, which says when you joined, with which invite, and what the admin did about you and your posts. It also keeps the public halves of your keys, ended, and your member number on the invite you used.</li>
+        <li>Feedback copies and error lines stay until the admin has them deleted from the database. Reports and the rest of that record stay for as long as the network does. Counts of what you did go as they would have: reads after 30 days, the rest after about two days.</li>
+        <li>Cloudflare keeps restore points of a network’s database for up to 30 days. Until they expire, whoever holds its Cloudflare account could bring back text and records that were deleted.</li>
+        <li>An admin removing you does the same as leaving, and puts your member number and username on the network’s blocked list. Your devices’ keys stay, ended, so those devices can’t open another account until the admin unblocks you.</li>
+      </ul>
+
+      <h2>Notifications</h2>
+      <p>Off until you allow them. iPhone only.</p>
+      <ul>
+        <li>Apple gives your iPhone a device token. Fatline’s relay, push.fatline.tech, keeps it with a random ID for each network, so networks never see the token.</li>
+        <li>Each network keeps that ID, what you chose to hear, and your time zone, to send summaries at 9 a.m. and 9 p.m.</li>
+        <li>Your iPhone makes a key for each network and gives it to that network’s server, which encrypts your notifications with it. The relay and Apple can’t read them. The lock screen shows the text unless you hide previews in iOS Settings.</li>
+        <li>A notification’s pictures load from the network, with no cookies.</li>
+        <li>Turning a network’s notifications off, signing out, or leaving deletes its ID at the relay. The relay deletes IDs unused for 60 days, uses IP addresses only to limit requests, and keeps no logs.</li>
+      </ul>
+
+      <h2>The web app</h2>
+      <ul>
+        <li>Each network serves it at its own address. You sign in with a passkey, or with a code your iPhone scans to approve the browser.</li>
+        <li>It keeps two keys in the browser: one its script can use but can’t read, and a newer kind its script can read. With them it keeps your sign-in, what it last read, your drafts, the posts you saved, posts waiting to send, and the pictures it showed. Sign Out and Leave delete all of it.</li>
+        <li>It talks only to its own network, with one exception: when a post of yours links to a post on X and has no card, it asks X’s own embed service for that post’s author and text and sends the card to the network. X sees your IP address, that post’s link, and the network’s address, but no cookies. It loads nothing else from other sites and reads no pages.</li>
+        <li>When your iPhone approves a browser, your other devices say so in Activity.</li>
+      </ul>
+
+      <h2>This website</h2>
+      <p>fatline.tech uses no cookies and no analytics.</p>
+
+      <h2>Contact</h2>
+      <p>Fatline is made by Dan Romero. Write to <a href="mailto:contact@fatline.tech">contact@fatline.tech</a>.</p>
+      <p>This policy took effect on November 12, 2026. It was updated on November 13 and November 21, 2026, on December 2, 2026, when Fatline became private networks only, on December 27, 2026, for Fatline accounts, and on December 29, 2026, to say more clearly who can see posts.</p>
+    </div>
+
+    <nav class="links" aria-label="Fatline">
+      <a href="./">Home</a>
+      <a href="/support">Support</a>
+      <a href="/how-it-works">How it works</a>
+      <a href="/run-a-network">Run a network</a>
+      <a href="https://github.com/danromero/fatline-monorepo">GitHub</a>
+    </nav>
+  </main>
+</body>
+</html>

@@ -135,7 +135,35 @@ private struct Composer: View {
             return
         }
         // On first run, GettingStarted is already SignInScreen; only present the sheet when a network is showing.
-        addingNetwork = target == .join && networks.selected != nil
+        guard target == .join, networks.selected != nil else {
+            addingNetwork = false
+            return
+        }
+        Task {
+            // A member's card closes for it (`MemberCardHost`), and iOS shows nothing over a sheet that's leaving.
+            for _ in 0..<40 where !addingNetwork && Self.somethingIsUp {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            // Taken, or dropped, meanwhile.
+            if networks.linkWaits || networks.linkedPost != nil { addingNetwork = true }
+        }
+    }
+
+    private static var somethingIsUp: Bool {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .contains { $0.windows.contains { $0.isKeyWindow && $0.rootViewController?.presentedViewController != nil } }
+    }
+
+    /// A link tapped in a post. An invite to a network the app can join opens Add Network here; iOS would hand the
+    /// app's own link to Safari. Every other link goes where it always did.
+    private func tapped(_ url: URL) -> OpenURLAction.Result {
+        guard let invite = InviteLink(url) else { return .systemAction }
+        let here = networks.memberships.first { $0.host == invite.host && $0.status == .approved }
+        guard here != nil || FatlineAccount.shared?.serves(invite.host) == true else { return .systemAction }
+        if invite.host == networks.selectedHost { networks.cardsClosed += 1 }
+        openLink(url)
+        if let here { networks.toast = "Already in \(here.title)" }
+        return .handled
     }
 
     /// What the network reads restart on: another network, the app coming forward, or one joined or left.
@@ -179,6 +207,7 @@ private struct Composer: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 networks.flushPerf()
+                networks.askToUpdateAgain()
                 FatlineAccount.shared?.drop()
             }
         }
@@ -278,15 +307,18 @@ private struct Composer: View {
                                rule: networks.selected?.screenshotRule)) {
             await SwitcherCover.prepare(for: networks.selected)
         }
-        .alert(builds.offered.map { "Fatline build \($0.build) is available" } ?? "", isPresented: Binding(
-            get: { builds.offered != nil && splashGone },
-            set: { if !$0 { builds.dismiss() } }
-        ), presenting: builds.offered) { offer in
-            Button("Open TestFlight") { openURL(offer.link) }
+        // One alert for both, as iOS shows one at a time: a network that refuses this build, or a newer build.
+        .alert(networks.updateAsked != nil ? "Update Fatline" : builds.offered.map { "Fatline build \($0.build) is available" } ?? "",
+               isPresented: Binding(
+            get: { (networks.updateAsked != nil || builds.offered != nil) && splashGone },
+            set: { if !$0 { networks.updateAsked = nil; builds.dismiss() } }
+        )) {
+            if let link = builds.offered?.link ?? BuildCheck.testFlight { Button("Open TestFlight") { openURL(link) } }
             Button("Later", role: .cancel) {}
-        } message: { _ in
-            Text("You have build \(builds.current).")
+        } message: {
+            Text(verbatim: networks.updateAsked ?? "You have build \(builds.current).")
         }
+        .environment(\.openURL, OpenURLAction(handler: tapped))
         // Last, so the covers and sheets above have them too. Activity's pinned row reads `builds`.
         .environment(networks)
         .environment(builds)

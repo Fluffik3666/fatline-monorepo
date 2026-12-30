@@ -199,6 +199,8 @@ struct LobbyIntro: ViewModifier {
         ]
     }
 
+    /// The network's required Set Up is up or due, which comes first.
+    let waits: Bool
     /// True from when the sheet is due until it closes, so the Lobby's banner (`LobbyTalkAlerts`) waits
     /// rather than showing, unseen, under it.
     @Binding var covers: Bool
@@ -217,6 +219,7 @@ struct LobbyIntro: ViewModifier {
         #if DEBUG
         if WalkthroughDemo.isOn { return nil }
         #endif
+        if waits { return nil }
         return Self.kind(seen: UserDefaults.standard.bool(forKey: Self.seenKey), membership: model.selected, showsLobby: model.showsLobby)
     }
 
@@ -245,8 +248,8 @@ struct LobbyIntro: ViewModifier {
             points: Self.points(shown.kind),
             primary: shown.kind == .alertsOn
                 ? .init(title: "Continue") { showing = nil }
-                : .init(title: "Turn On Lobby Alerts", action: turnOn),
-            secondary: shown.kind == .alertsOn ? nil : .init(title: "Not Now") { showing = nil },
+                : .init(title: "Turn on Lobby alerts", action: turnOn),
+            secondary: shown.kind == .alertsOn ? nil : .init(title: "Not now") { showing = nil },
             working: working
         )
         .tint(FatlineStyle.action)

@@ -1,0 +1,304 @@
+<!doctype html>
+<!-- Made by app-site from site.json and pages/. Edit those, then run site.py build. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="generator" content="app-site">
+  <title>Fatline Support</title>
+  <meta name="theme-color" content="#FDFBF7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121B16" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://fatline.tech/support">
+  <meta property="og:title" content="Fatline Support">
+  <meta property="og:image" content="https://fatline.tech/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <style>
+    @font-face {
+      font-family: Inter;
+      src: url("fonts/Inter-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: Inter;
+      src: url("fonts/Inter-SemiBold.woff2") format("woff2");
+      font-weight: 600;
+      font-display: swap;
+    }
+
+    /* The app's colors, from site.json. Change them there. */
+    :root {
+      color-scheme: light dark;
+      --paper: #FDFBF7;
+      --ink: #0A2F1D;
+      --secondary: #54635A;
+      --action: #0A2F1D;
+      --action-ink: #FDFBF7;
+      --outline: #C5CEC6;
+      --space-xxs: 4px;
+      --space-xs: 8px;
+      --space-m: 16px;
+      --space-l: 24px;
+      --space-xl: 32px;
+      --space-xxl: 48px;
+      --control: 44px;
+      --meta: 13px;
+      --mark: 128px;
+      --mark-radius: 32px;
+      --column: 400px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #121B16;
+        --ink: #F0F1E9;
+        --secondary: #AAB8AF;
+        --action: #C0D8C7;
+        --action-ink: #0A2F1D;
+        --outline: #506256;
+      }
+    }
+
+    * { box-sizing: border-box; margin: 0; }
+
+    body {
+      min-height: 100vh;
+      min-height: 100svh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-xxl) var(--space-m);
+      background: var(--paper);
+      color: var(--ink);
+      font: 400 16px/1.4 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-align: center;
+    }
+
+    main {
+      width: 100%;
+      max-width: var(--column);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .home { display: block; border-radius: var(--mark-radius); }
+
+    .mark {
+      display: block;
+      width: var(--mark);
+      height: var(--mark);
+      border-radius: var(--mark-radius);
+    }
+
+    h1 {
+      margin-top: var(--space-m);
+      font-size: 34px;
+      font-weight: 600;
+      line-height: 1.2;
+      letter-spacing: -0.8px;
+    }
+
+    /* One filled button, the first download. The rest are outlined. */
+    .download {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: var(--control);
+      margin-top: var(--space-l);
+      padding: 0 var(--space-l);
+      border-radius: calc(var(--control) / 2);
+      box-shadow: inset 0 0 0 1px var(--outline);
+      color: var(--ink);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .download.primary {
+      margin-top: var(--space-xl);
+      background: var(--action);
+      box-shadow: none;
+      color: var(--action-ink);
+    }
+    .download .detail { font-weight: 400; opacity: 0.72; }
+
+    .note {
+      margin-top: var(--space-xs);
+      color: var(--secondary);
+      font-size: var(--meta);
+    }
+
+    /* Long text reads better from a straight left edge. */
+    .text {
+      width: 100%;
+      margin-top: var(--space-l);
+      text-align: left;
+    }
+    .text h2 {
+      margin-top: var(--space-l);
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.4;
+    }
+    .text p, .text ul, .text ol { margin-top: var(--space-xs); }
+    .text > :first-child { margin-top: 0; }
+    .text ul, .text ol { padding-left: var(--space-m); }
+    .text li + li { margin-top: var(--space-xs); }
+    .text strong { font-weight: 600; }
+    .text a {
+      color: var(--ink);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* The row is 44 px tall for tapping, so the gap above it reads as 32 px. */
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      column-gap: var(--space-l);
+      margin-top: calc(var(--space-xl) - (var(--control) - var(--meta) * 1.4) / 2);
+    }
+
+    .links a,
+    .copy {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xxs);
+      min-height: var(--control);
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--secondary);
+      font: 400 var(--meta)/1.4 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .copy svg { flex: none; width: 14px; height: 14px; }
+    .copy .check { display: none; color: var(--ink); }
+    .copy.copied .squares { display: none; }
+    .copy.copied .check { display: block; }
+
+    a:active, button:active { opacity: 0.78; }
+    .download:not(.primary):hover { box-shadow: inset 0 0 0 1px var(--ink); }
+    .links a:hover, .copy:hover { color: var(--ink); }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+    .status {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    /* A page of text on a wide window: about 68 characters a line, of Bringhurst's 45 to 75, with
+       looser lines to match. A drawing keeps its size, so its labels stay the size of the text. */
+    @media (min-width: 640px) {
+      :root { --column: 544px; }
+      .text { margin-top: var(--space-xl); line-height: 1.5; }
+      .text h2 { margin-top: var(--space-xl); line-height: 1.5; }
+      .text figure svg { max-width: 400px; margin-inline: auto; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="home" href="./" aria-label="Fatline home">
+      <img class="mark" src="icon.png" width="128" height="128" alt="">
+    </a>
+
+    <h1>Support</h1>
+
+    <div class="text">
+      <p>Fatline is an iPhone app for small, private social networks. Each network is invite only, and run by its admin. A network can also serve a web app at its own address.</p>
+
+      <h2>Joining</h2>
+      <ul>
+        <li>Open the invite link someone sent you. It opens on an iPhone with iOS 27 or later, or on a computer. There’s no Android app.</li>
+        <li>Pick a username: letters, numbers and hyphens, up to 20. It’s how people in the network see and mention you.</li>
+        <li>Then save a passkey. It’s how you get back in on a new phone or on the web.</li>
+        <li>To join another network, tap the network’s icon at the top of Home, then Add Network, and open or paste its invite.</li>
+      </ul>
+
+      <h2>Passkeys</h2>
+      <ul>
+        <li>Your passkeys are in each network’s Settings, under Passkeys. Add a Passkey saves one. Your iPhone keeps it and syncs it to your other devices.</li>
+        <li>Check This Passkey asks the network to check it, and lets nothing in.</li>
+        <li>On a new phone, open Fatline and tap Sign In. If your network isn’t listed, tap Don’t see one?, or Can’t sign in? on the first screen, then Use its address.</li>
+        <li>In a browser, go to your network’s address and sign in with the same passkey, where the network has a web app.</li>
+        <li>Removing a passkey keeps the devices it let in signed in. iPhone keeps its copy until you delete it in Passwords.</li>
+      </ul>
+
+      <h2>Welcome-back links</h2>
+      <ul>
+        <li>No passkey, or signed out everywhere? Ask whoever runs the network for a welcome-back link. Opening it on your iPhone signs you in, then asks you to save a passkey.</li>
+        <li>A link works once, for a day. Whoever opens it first is signed in as you, so keep it to yourself.</li>
+        <li>On a computer, it opens the network’s web app, where the network has one.</li>
+      </ul>
+
+      <h2>Notifications</h2>
+      <ul>
+        <li>Each network has its own, in its Settings under Notifications: Twice a day, All posts, Replies and mentions, or Off.</li>
+        <li>Twice a day, the default, sends the posts you haven’t read at 9 a.m. and 9 p.m. Replies and mentions come right away. Never likes, or anyone you muted.</li>
+        <li>Not getting them? In the network’s Settings, open Debug, then Send Test Notification. It checks each step, from iOS Settings to your iPhone, and says where it stopped.</li>
+      </ul>
+
+      <h2>Signing out and leaving</h2>
+      <ul>
+        <li>Sign Out, at the bottom of a network’s Settings, takes the network off this iPhone. Your other devices stay signed in. If this iPhone is the only way into your account, Fatline says so first, and offers to save a passkey.</li>
+        <li>Leave deletes your posts, replies, and likes on that network, and signs out every device. A new invite lets you in again.</li>
+        <li>The person who runs a network can’t leave it.</li>
+      </ul>
+
+      <h2>Feedback</h2>
+      <ul>
+        <li>Where the admin has turned it on, start a post with @feedback to send it to them, with the posts above it. Fatline suggests @feedback first when you type @ at the start of a post.</li>
+        <li>When it arrives, feedback likes your post. Once a fix is out, feedback may reply under it.</li>
+      </ul>
+
+      <h2>If something’s wrong</h2>
+      <ul>
+        <li><strong>“This invite was already used.” or “This invite expired.”</strong> Ask whoever invited you for a new one.</li>
+        <li><strong>“That username is taken.”</strong> Someone on that network has it. Pick another.</li>
+        <li><strong>“Your device’s clock is off. Check the time and try again.”</strong> Turn on Set Automatically in iOS Settings, under General and Date &amp; Time.</li>
+        <li><strong>“That link was already used, or it’s more than a day old. Ask for a new one.”</strong> A welcome-back link works once, for a day.</li>
+        <li><strong>“This link isn’t complete. Ask whoever sent it for a new one.”</strong> The end of the link was cut off.</li>
+        <li><strong>“Couldn’t reach the network.”</strong> Check your connection. If it lasts, the network’s server may be down: ask its admin.</li>
+        <li><strong>“You’re not a member of this network.”</strong> The admin removed this account. Only they can let you in again.</li>
+        <li><strong>“That’s a lot for one day. Try again tomorrow.”</strong> Each network limits what one member can do in a day. The day resets at midnight UTC.</li>
+        <li><strong>“Update Fatline to keep using …”</strong> This build is too old for that network. Update it from TestFlight.</li>
+      </ul>
+
+      <h2>Updates</h2>
+      <ul>
+        <li>Fatline updates through TestFlight.</li>
+      </ul>
+
+      <h2>Report a problem</h2>
+      <ul>
+        <li>Setting up your own network? <a href="https://github.com/danromero/fatline-monorepo/issues">Open an issue on GitHub</a>. Issues are public, so leave out admin codes, invite links and anyone’s posts.</li>
+        <li>For anything else, write to <a href="mailto:contact@fatline.tech">contact@fatline.tech</a>.</li>
+        <li>Include the report from Copy Report, in a network’s Settings under Debug and Run Checks. It has no keys, tokens, post text, or drafts.</li>
+        <li>For a security problem, <a href="https://github.com/danromero/fatline-monorepo/security/advisories/new">report it privately on GitHub</a>. Say which version you’re running, and how to reproduce it.</li>
+      </ul>
+    </div>
+
+    <nav class="links" aria-label="Fatline">
+      <a href="./">Home</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/how-it-works">How it works</a>
+      <a href="/run-a-network">Run a network</a>
+      <a href="https://github.com/danromero/fatline-monorepo">GitHub</a>
+    </nav>
+  </main>
+</body>
+</html>

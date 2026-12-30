@@ -38,6 +38,13 @@ final class NetworkNameTests: XCTestCase {
         XCTAssertEqual(NetworkMarkImage.letter("pine street"), "P")
         XCTAssertEqual(NetworkMarkImage.letter("9 Elms"), "9")
         XCTAssertEqual(NetworkMarkImage.letter("émile"), "É")
-        XCTAssertEqual(NetworkMarkImage.letter(""), "?")
+        XCTAssertEqual(NetworkMarkImage.letter(""), "F")
+    }
+
+    /// The same colors `tileColors` in `network/src/protocol/tile.ts` picks, so the app and the join page match.
+    func testAMarkWithoutAPictureHasTheJoinPagesColors() {
+        let grounds: [String: UInt32] = ["Porch": 0x1B3F66, "9 Elms": 0x6E4310, "Émile’s café": 0x8F3A22, "  the Lounge ": 0x4E2550,
+                                         "🏡 Home": 0x1B3F66, "demo": 0x4E2550, "Pine Street": 0x4E2550, "ash": 0x2F3170]
+        for (name, ground) in grounds { XCTAssertEqual(NetworkDoorway.colors(for: name).ground, ground, name) }
     }
 }

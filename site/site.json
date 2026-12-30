@@ -1,0 +1,105 @@
+{
+  "name": "Fatline",
+  "url": "https://fatline.tech",
+  "icon": "../apple/iPhone/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+  "tour": {
+    "headline": [
+      "A private social network",
+      "for people you know"
+    ],
+    "button": {
+      "label": "Run your own",
+      "href": "/run-a-network"
+    },
+    "field": {
+      "light": "#ECEFE8",
+      "dark": "#1A2720"
+    },
+    "width": 960,
+    "height": 2088,
+    "items": [
+      {
+        "title": "Twitter-style feed",
+        "text": "Posts, photos and replies.",
+        "picture": {
+          "light": "tour/feed-light.webp",
+          "dark": "tour/feed-dark.webp"
+        },
+        "alt": "Home: lina asks, “How are you getting good design out of agents? Mine write great code and ugly screens.” carmen replies, “Give it one app you love. Say match this.” brooks posts photos of dinner"
+      },
+      {
+        "title": "Instagram-style stories",
+        "text": "Gone after 24 hours.",
+        "picture": "tour/story.webp",
+        "alt": "A story from owen: a ski slope at sunset, “Last run”"
+      },
+      {
+        "title": "Private",
+        "text": "Join by invite. Only members can read it.",
+        "picture": {
+          "light": "tour/private-light.webp",
+          "dark": "tour/private-dark.webp"
+        },
+        "short": 1.6,
+        "alt": "What a screenshot of Elm Street shows: “No screenshots. What’s posted in Elm Street stays in Elm Street.”"
+      }
+    ]
+  },
+  "colors": {
+    "light": {
+      "paper": "#FDFBF7",
+      "ink": "#0A2F1D",
+      "secondary": "#54635A",
+      "action": "#0A2F1D",
+      "actionInk": "#FDFBF7",
+      "outline": "#C5CEC6"
+    },
+    "dark": {
+      "paper": "#121B16",
+      "ink": "#F0F1E9",
+      "secondary": "#AAB8AF",
+      "action": "#C0D8C7",
+      "actionInk": "#0A2F1D",
+      "outline": "#506256"
+    }
+  },
+  "downloads": [
+    {
+      "label": "Download via TestFlight",
+      "href": "https://testflight.apple.com/join/SnTSSbrE",
+      "note": "iOS 27 or later"
+    }
+  ],
+  "links": [
+    {
+      "label": "How it works",
+      "href": "/how-it-works"
+    },
+    {
+      "label": "Run on Cloudflare",
+      "href": "/run-a-network"
+    },
+    {
+      "label": "GitHub",
+      "href": "https://github.com/danromero/fatline-monorepo"
+    }
+  ],
+  "pages": [
+    {
+      "slug": "privacy",
+      "title": "Privacy"
+    },
+    {
+      "slug": "support",
+      "title": "Support"
+    },
+    {
+      "slug": "how-it-works",
+      "title": "How it works"
+    },
+    {
+      "slug": "run-a-network",
+      "title": "Run a network"
+    }
+  ]
+}

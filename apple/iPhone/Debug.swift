@@ -51,17 +51,17 @@ struct DebugView: View {
         ScrollView {
             VStack(spacing: 0) {
                 CastDivider()
-                Button { open(.checks) } label: { SettingsRow(symbol: "checklist", title: "Run Checks") }
+                Button { open(.checks) } label: { SettingsRow(symbol: "checklist", title: "Run checks") }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("debug-run-checks")
                 TextColumnDivider()
                 Button { open(.log) } label: {
-                    SettingsRow(symbol: "clock", title: "Launch Log", value: launches == 1 ? "1 launch" : "\(launches) launches")
+                    SettingsRow(symbol: "clock", title: "Launch log", value: launches == 1 ? "1 launch" : "\(launches) launches")
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("debug-launch-log")
                 TextColumnDivider()
-                Button { open(.pushTest) } label: { SettingsRow(symbol: "bell.badge", title: "Send Test Notification") }
+                Button { open(.pushTest) } label: { SettingsRow(symbol: "bell.badge", title: "Send test notification") }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("debug-test-notification")
                 CastDivider()
@@ -78,14 +78,14 @@ struct DebugView: View {
                     CastDivider()
                     if let networks {
                         Button { approveCopiedLink(networks) } label: {
-                            SettingsRow(symbol: "desktopcomputer", title: "Approve Copied Web Link", value: noCopiedLink ? "No link" : nil, trailing: nil)
+                            SettingsRow(symbol: "desktopcomputer", title: "Approve copied web link", value: noCopiedLink ? "No link" : nil, trailing: nil)
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("debug-approve-copied-link")
                         TextColumnDivider()
                     }
                     Button(action: forgetNetworks) {
-                        SettingsRow(symbol: "trash", title: "Forget Networks on This iPhone", trailing: nil)
+                        SettingsRow(symbol: "trash", title: "Forget networks on this iPhone", trailing: nil)
                     }
                     .buttonStyle(.plain)
                     CastDivider()
@@ -162,7 +162,7 @@ struct ChecksView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { copyBar }
         .foregroundStyle(FatlineStyle.ink)
         .background(FatlineStyle.paper.ignoresSafeArea())
-        .fatlineTitle("Run Checks")
+        .fatlineTitle("Run checks")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if run.running {
@@ -175,7 +175,7 @@ struct ChecksView: View {
                     } label: {
                         Image(systemName: "arrow.clockwise")
                     }
-                    .accessibilityLabel("Run Again")
+                    .accessibilityLabel("Run again")
                     .accessibilityIdentifier("debug-run-again")
                 }
             }
@@ -224,7 +224,7 @@ struct ChecksView: View {
                     if copied {
                         Label("Copied", systemImage: "checkmark")
                     } else {
-                        Text("Copy Report")
+                        Text("Copy report")
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -279,7 +279,7 @@ struct PushTestView: View {
         .scrollBounceBehavior(.basedOnSize)
         .foregroundStyle(FatlineStyle.ink)
         .background(FatlineStyle.paper.ignoresSafeArea())
-        .fatlineTitle("Test Notification")
+        .fatlineTitle("Test notification")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 if run.running {
@@ -287,7 +287,7 @@ struct PushTestView: View {
                         .accessibilityIdentifier("test-notification-stop")
                 } else {
                     Button { run.start() } label: { Image(systemName: "arrow.clockwise") }
-                        .accessibilityLabel("Send Again")
+                        .accessibilityLabel("Send again")
                         .accessibilityIdentifier("test-notification-again")
                 }
             }
@@ -348,11 +348,11 @@ struct LaunchLogView: View {
         }
         .foregroundStyle(FatlineStyle.ink)
         .background(FatlineStyle.paper.ignoresSafeArea())
-        .fatlineTitle("Launch Log")
+        .fatlineTitle("Launch log")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(action: copy) { Image(systemName: copied ? "checkmark" : "doc.on.doc") }
-                    .accessibilityLabel(copied ? "Copied" : "Copy Log")
+                    .accessibilityLabel(copied ? "Copied" : "Copy log")
                     .accessibilityIdentifier("copy-log")
             }
         }

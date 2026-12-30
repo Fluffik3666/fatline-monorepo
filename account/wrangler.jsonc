@@ -1,0 +1,33 @@
+{
+  // The Fatline account service (README.md), at account.fatline.tech. Fatline deploys it from a
+  // private copy of this file with the real database ID. Nobody else needs to run it.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "fatline-account",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "account.fatline.tech", "custom_domain": true }],
+  // Hourly: what has expired goes.
+  "triggers": { "crons": ["0 * * * *"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "fatline-account", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+  "ratelimits": [
+    // Per address, for requests with no live session. Joining in the app takes three, so this has
+    // room for 20 people on one Wi-Fi in a minute. A network's own JOINS limit stops them sooner.
+    { "name": "UNSIGNED", "namespace_id": "5001", "simple": { "limit": 60, "period": 60 } },
+    // Per session.
+    { "name": "SESSION", "namespace_id": "5002", "simple": { "limit": 60, "period": 60 } },
+    // Per address, for passes, whatever session they come with.
+    { "name": "PASSES", "namespace_id": "5003", "simple": { "limit": 120, "period": 60 } },
+    // Per address, for starting a new account in the app.
+    { "name": "CREATES", "namespace_id": "5004", "simple": { "limit": 3, "period": 60 } }
+  ],
+  "vars": {
+    // Whether a passkey nobody has answers `unknown`, which makes apps and pages tell the password manager
+    // to drop it. Turn it off before restoring or moving the database: an empty one would drop good passkeys.
+    "SIGNAL_UNKNOWN": "on"
+  },
+  // Secret, never in the repo: CHALLENGE_SECRET, at least 32 characters.
+  // Errors only. Invocation logs would keep a record of who signs in and when.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
+}

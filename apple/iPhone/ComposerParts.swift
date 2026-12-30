@@ -20,8 +20,8 @@ extension View {
                         // When Cancel leaves words behind, the system's own question from the ×: keep them
                         // for next time, or not. Its Cancel goes back to the text.
                         .confirmationDialog("Save this draft?", isPresented: askingToKeep, titleVisibility: .hidden) {
-                            Button("Delete Draft", role: .destructive, action: discard)
-                            Button("Save Draft", action: keep)
+                            Button("Delete draft", role: .destructive, action: discard)
+                            Button("Save draft", action: keep)
                         }
                 }
                 ToolbarItem(placement: .principal) {

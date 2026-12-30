@@ -10,6 +10,8 @@ import UniformTypeIdentifiers
 struct SignInHero<Mark: View, Trouble: View, Actions: View>: View {
     let title: String
     let detail: String
+    /// `detail` says what went wrong.
+    var detailIsProblem = false
     @ViewBuilder let mark: () -> Mark
     /// What went wrong, over the button and off the layout, so nothing moves when it shows.
     @ViewBuilder let trouble: () -> Trouble
@@ -24,7 +26,7 @@ struct SignInHero<Mark: View, Trouble: View, Actions: View>: View {
                 .accessibilityAddTraits(.isHeader)
                 .padding(.bottom, FatlineStyle.itemGap)
             Text(verbatim: detail)
-                .font(FatlineStyle.body).foregroundStyle(FatlineStyle.secondary)
+                .font(FatlineStyle.body).foregroundStyle(detailIsProblem ? FatlineStyle.danger : FatlineStyle.secondary)
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
@@ -90,7 +92,7 @@ struct NetworkChoiceList: View {
             ForEach(choices) { choice in
                 Button { open(choice) } label: {
                     HStack(spacing: FatlineStyle.groupGap) {
-                        NetworkMark(name: choice.title, icon: looks[choice.host]?.icon, iconDark: looks[choice.host]?.iconDark,
+                        NetworkMark(name: choice.title, icon: looks[choice.host]?.icon, iconDark: looks[choice.host]?.iconDark, known: looks[choice.host] != nil,
                                     size: FatlineStyle.choiceMark)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(verbatim: choice.title).font(FatlineStyle.bodyStrong)
@@ -108,7 +110,7 @@ struct NetworkChoiceList: View {
                 .buttonStyle(.plain)
                 .contextMenu {
                     if saved.contains(choice.host) {
-                        Button("Forget Network", systemImage: "minus.circle", role: .destructive) { forget(choice) }
+                        Button("Forget network", systemImage: "minus.circle", role: .destructive) { forget(choice) }
                     }
                 }
                 .accessibilityIdentifier("network-choice-\(choice.host)")

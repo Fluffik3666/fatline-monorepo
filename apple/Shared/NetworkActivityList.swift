@@ -183,7 +183,7 @@ enum NetworkBrowserLine {
     }
 
     static let consequence = "It won’t be able to read or post here until you sign it in again."
-    static let confirm = "Sign Out"
+    static let confirm = "Sign out"
 }
 
 /// A like's row in Activity: who liked your post, and the post on one line.

@@ -151,7 +151,7 @@ struct StoryViewer: View {
     private func dialogs(_ content: some View) -> some View {
         content
             .confirmationDialog("Delete this story?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                Button("Delete Story", role: .destructive, action: delete)
+                Button("Delete story", role: .destructive, action: delete)
             } message: {
                 Text("It’s gone for everyone.")
             }

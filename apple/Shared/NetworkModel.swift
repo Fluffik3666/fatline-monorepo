@@ -183,6 +183,16 @@ final class NetworkModel {
     /// Authors in the feed who weren't in the last members list read, such as someone who left.
     @ObservationIgnored private var lookedUp: Set<UInt64> = []
     private(set) var problem: String?
+    /// What the network said to a build it no longer takes (426), for the alert that offers TestFlight. Once each
+    /// time the app comes forward; the banner says it meanwhile.
+    var updateAsked: String?
+    /// The app went to the background, so a network that still refuses it says so once more.
+    func askToUpdateAgain() { toldToUpdate = [] }
+    /// Threads with a reply being written, or left in the field. Set up waits for them.
+    var writingReplies: Set<UUID> = []
+    /// An invite to the network showing was tapped: a member's card closes, so what the app says can be seen.
+    var cardsClosed = 0
+    @ObservationIgnored private var toldToUpdate: Set<String> = []
     /// When reads start again, for a problem that's the network's daily limit: trying before then can't help.
     private(set) var problemEnds: Date?
     /// Reads that couldn't reach the network, so one dropped request doesn't put up the banner.
@@ -867,6 +877,7 @@ final class NetworkModel {
         // One that wasn't showing when it began taking the Fatline passkey is told now, as `read` tells the one showing.
         let began = membership.fatlineLinked == nil && linked != nil
         membership.fatlineLinked = linked
+        if linked == true { membership.setUpRequired = nil }
         _ = try update(membership)
         if began { Task { await tellPush(host) } }
     }
@@ -897,6 +908,7 @@ final class NetworkModel {
                 membership.iconDark = info.iconDark
                 membership.fatlineLinked = info.you.fatlineLinked
                 membership.oldPasskeysOff = info.oldPasskeysOff
+                membership.setUpRequired = info.setUpRequired
             }
             // Its answer isn't used here, but it keeps the members page and its ETag (`NetworkAnswers`),
             // so the first read of Members after joining comes back unchanged.
@@ -1336,7 +1348,8 @@ final class NetworkModel {
                    membership.name != name || membership.isAdmin != (info.you.role == "admin") || membership.icon != info.icon
                     || membership.iconDark != info.iconDark || membership.screenshots != screenshots
                     || membership.lobbyAlerts != lobbyAlerts || membership.diagnostics != diagnostics
-                    || membership.fatlineLinked != info.you.fatlineLinked || membership.oldPasskeysOff != info.oldPasskeysOff {
+                    || membership.fatlineLinked != info.you.fatlineLinked || membership.oldPasskeysOff != info.oldPasskeysOff
+                    || membership.setUpRequired != info.setUpRequired {
                     // It just began taking the Fatline passkey: it's told this iPhone can show a new device's sign-in.
                     let beganFatline = membership.fatlineLinked == nil && info.you.fatlineLinked != nil
                     membership.name = name
@@ -1348,6 +1361,7 @@ final class NetworkModel {
                     membership.diagnostics = diagnostics
                     membership.fatlineLinked = info.you.fatlineLinked
                     membership.oldPasskeysOff = info.oldPasskeysOff
+                    membership.setUpRequired = info.setUpRequired
                     _ = try? update(membership)
                     if beganFatline { Task { await tellPush(host) } }
                 }
@@ -1506,6 +1520,10 @@ final class NetworkModel {
         guard error as? NetworkError == .unreachable else {
             outage = NetworkOutage()
             problem = error.localizedDescription
+            if ((error as? NetworkError)?.answered?.status ?? (error as? NetworkRefusal)?.status) == 426,
+               let selectedHost, toldToUpdate.insert(selectedHost).inserted {
+                updateAsked = error.localizedDescription
+            }
             let dailyLimit = if case .dailyLimit = error as? NetworkError { true } else { (error as? NetworkRefusal)?.isDailyLimit == true }
             problemEnds = dailyLimit ? NetworkError.dailyLimitEnds() : nil
             return

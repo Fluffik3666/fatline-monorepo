@@ -69,7 +69,7 @@ struct NetworkSettingsView: View {
                     TextColumnDivider()
                     if membership.isAdmin {
                         Button(action: manage) {
-                            SettingsRow(symbol: "slider.horizontal.3", title: "Manage Network", trailing: "arrow.up.right")
+                            SettingsRow(symbol: "slider.horizontal.3", title: "Manage network", trailing: "arrow.up.right")
                         }
                         .buttonStyle(.plain)
                         .disabled(opening)
@@ -107,7 +107,7 @@ struct NetworkSettingsView: View {
             CastDivider()
             if approved {
                 Button(action: askSignOut) {
-                    SettingsRow(symbol: "rectangle.portrait.and.arrow.right", title: signingOut ? "Signing Out…" : "Sign Out", trailing: nil)
+                    SettingsRow(symbol: "rectangle.portrait.and.arrow.right", title: signingOut ? "Signing out…" : "Sign out", trailing: nil)
                 }
                 .buttonStyle(.plain)
                 .disabled(signingOut || leaving)
@@ -123,7 +123,7 @@ struct NetworkSettingsView: View {
             } label: {
                 SettingsRow(
                     symbol: approved ? "person.badge.minus" : "rectangle.portrait.and.arrow.right",
-                    title: approved ? (leaving ? "Leaving…" : "Leave \(membership.title)") : "Remove from This iPhone",
+                    title: approved ? (leaving ? "Leaving…" : "Leave \(membership.title)") : "Remove from this iPhone",
                     trailing: nil, color: FatlineStyle.danger
                 )
             }
@@ -140,9 +140,9 @@ struct NetworkSettingsView: View {
         .confirmationDialog("Sign out of \(membership.title)?", isPresented: Binding(get: { confirmingSignOut != nil }, set: { if !$0 { confirmingSignOut = nil } }),
                             titleVisibility: .visible, presenting: confirmingSignOut) { question in
             if question == .onlyWayIn, membership.takesPasskeys, membership.oldPasskeysOff != true, PasskeySheet.canUseOwnSheet(membership.host) {
-                Button("Save a Passkey") { open(.passkeys) }
+                Button("Save a passkey") { open(.passkeys) }
             }
-            Button(question == .onlyWayIn ? "Sign Out Anyway" : "Sign Out", role: .destructive, action: signOut)
+            Button(question == .onlyWayIn ? "Sign out anyway" : "Sign out", role: .destructive, action: signOut)
         } message: { question in
             Text(question == .onlyWayIn
                  ? "This iPhone is the only way into your account. Without a passkey, getting back in needs a link from whoever runs \(membership.title)."
@@ -208,7 +208,7 @@ private struct ShareDiagnostics: View {
                     .font(FatlineStyle.rowGlyph)
                     .frame(width: FatlineStyle.avatarSize, height: FatlineStyle.avatarSize)
                     .accessibilityHidden(true)
-                Toggle("Share Diagnostics", isOn: $shares)
+                Toggle("Share diagnostics", isOn: $shares)
                     .font(FatlineStyle.body)
                     .tint(FatlineStyle.action)
                     .accessibilityIdentifier("network-settings-diagnostics")

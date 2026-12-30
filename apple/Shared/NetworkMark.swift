@@ -3,7 +3,7 @@ import SwiftUI
 /// What every drawing of a network's mark shares: its letter and its picture.
 enum NetworkMarkImage {
     static func letter(_ name: String) -> String {
-        String(name.first.map(String.init) ?? "?").uppercased()
+        String(name.trimmingCharacters(in: .whitespacesAndNewlines).first.map(String.init) ?? "F").uppercased()
     }
 
     /// One size for every mark, so they share a cached copy: sharp at 76 points on a Retina screen.
@@ -28,13 +28,58 @@ enum NetworkMarkImage {
     }
 }
 
-/// A network's mark: its picture, its picture for dark mode on a dark screen where it has one, or its
-/// first letter on a rounded square until the picture loads or when it has none.
+/// The picture of a network that has none: its letter over a doorway and a sun, in colors its name picks. The join
+/// page and the link preview draw the same one (`network/src/protocol/tile.ts`), so its numbers and colors match.
+enum NetworkDoorway {
+    typealias Colors = (ground: UInt32, arch: UInt32, sun: UInt32)
+
+    static let paper: UInt32 = 0xFDFBF7
+    private static let colors: [Colors] = [
+        (0x8F3A22, 0xC4603F, 0xF2C078), (0x1B3F66, 0x3A72A8, 0xF2C078), (0x4E2550, 0x86508A, 0xF0B6A0),
+        (0x6E4310, 0xB07A26, 0xF6DFA4), (0x0F4A4D, 0x2F8583, 0xF2C078), (0x2F3170, 0x5F63B5, 0xF0B6A0),
+    ]
+
+    static func colors(for name: String) -> Colors {
+        let picked = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().unicodeScalars
+            .reduce(UInt32(7)) { $0 &* 31 &+ $1.value }
+        return colors[Int(picked % UInt32(colors.count))]
+    }
+
+    /// Fills a square of `size`, drawn on the original's 96 by 96. The caller clips it to the mark's corners.
+    static func draw(_ name: String, in context: GraphicsContext, size: CGFloat) {
+        var context = context
+        context.scaleBy(x: size / 96, y: size / 96)
+        let colors = colors(for: name)
+        context.fill(Path(CGRect(x: 0, y: 0, width: 96, height: 96)), with: .color(color(colors.ground)))
+        context.fill(Path(ellipseIn: CGRect(x: 68, y: 13, width: 16, height: 16)), with: .color(color(colors.sun)))
+        let arch = Path { path in
+            path.addArc(center: CGPoint(x: 48, y: 60), radius: 38, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+            path.addLine(to: CGPoint(x: 86, y: 96))
+            path.addLine(to: CGPoint(x: 10, y: 96))
+            path.closeSubpath()
+        }
+        context.fill(arch, with: .color(color(colors.arch)))
+        let letter = context.resolve(Text(verbatim: NetworkMarkImage.letter(name))
+            .font(.custom("Inter-SemiBold", fixedSize: 58)) // The tile doesn't grow with Dynamic Type, so neither does its letter.
+            .foregroundStyle(color(paper)))
+        let box = letter.measure(in: CGSize(width: 960, height: 960))
+        context.draw(letter, at: CGPoint(x: 48, y: 78 - letter.firstBaseline(in: box)), anchor: .top)
+    }
+
+    private static func color(_ hex: UInt32) -> Color {
+        Color(.sRGB, red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
+}
+
+/// A network's mark: its picture, its picture for dark mode on a dark screen where it has one, its first letter on
+/// a rounded square until the picture loads, or `NetworkDoorway` when it has none.
 struct NetworkMark: View {
     let name: String
     var icon: String? = nil
     /// The network's picture for dark mode, drawn in place of `icon` on a dark screen.
     var iconDark: String? = nil
+    /// False while nobody has asked the network whether it has a picture: the plain letter, not `NetworkDoorway`.
+    var known = true
     var size = FatlineStyle.avatarSize
     var dot = false
     /// False draws the letter quietly, as for a network that isn't the one showing.
@@ -71,7 +116,14 @@ struct NetworkMark: View {
                 // Drawn as an image: the top bar gives a button with text in it a capsule, and a picture round glass.
                 Image(size: CGSize(width: size, height: size)) { context in
                     let tile = CGRect(x: 0, y: 0, width: size, height: size)
-                    context.fill(Path(roundedRect: tile, cornerRadius: size * FatlineStyle.markRadiusRatio, style: .continuous),
+                    let shape = Path(roundedRect: tile, cornerRadius: size * FatlineStyle.markRadiusRatio, style: .continuous)
+                    // Only for a network without a picture: one still loading shouldn't flash another's.
+                    if known, icon == nil, iconDark == nil {
+                        context.clip(to: shape)
+                        NetworkDoorway.draw(name, in: context, size: size)
+                        return
+                    }
+                    context.fill(shape,
                                  with: .color(filled ? FatlineStyle.action : FatlineStyle.quiet))
                     let letter = Text(verbatim: NetworkMarkImage.letter(name))
                         .font(.custom("Inter-SemiBold", fixedSize: size * FatlineStyle.markLetterRatio)) // The tile doesn't grow with Dynamic Type, so neither does its letter.

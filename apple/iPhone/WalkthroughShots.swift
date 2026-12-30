@@ -144,7 +144,7 @@ enum WalkthroughShots {
         await demo.pause(0.3)
         if await demo.openMenu(symbol: "photo") {
             await demo.pause(0.5)
-            await demo.tapMenuItem("Photo Library") { WalkthroughDemo.actions["composer.attach"]?() }
+            await demo.tapMenuItem("Photo library") { WalkthroughDemo.actions["composer.attach"]?() }
         } else {
             WalkthroughDemo.actions["composer.attach"]?()
         }

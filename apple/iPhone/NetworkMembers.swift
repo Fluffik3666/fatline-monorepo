@@ -39,7 +39,7 @@ struct NetworkMembersView: View {
                     }
                     if isAdmin {
                         Button(action: makeInvite) {
-                            SettingsRow(symbol: "person.badge.plus", title: "Invite People", value: making ? "Making a link…" : nil, trailing: nil)
+                            SettingsRow(symbol: "person.badge.plus", title: "Invite people", value: making ? "Making a link…" : nil, trailing: nil)
                         }
                         .buttonStyle(.plain)
                         .disabled(making)

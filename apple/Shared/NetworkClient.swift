@@ -51,6 +51,9 @@ struct NetworkMembership: Codable, Hashable, Identifiable, Sendable {
     /// Whether the network turned its own passkeys off for the Fatline one (`"oldPasskeysOff": true`), as it
     /// last said. Nil until it says.
     var oldPasskeysOff: Bool? = nil
+    /// Whether the network asks this member to set up their Fatline passkey before going on
+    /// (`"setUpRequired": true`), as it last said. Nil until it says.
+    var setUpRequired: Bool? = nil
     /// The 32-byte ML-DSA-65 seed kept beside `key`.
     var pqSeed: Data? = nil
     /// Whether the network has recorded this network key's ML-DSA-65 hash.
@@ -276,6 +279,9 @@ struct NetworkInfo: Codable, Sendable {
     var diagnostics: Bool? = nil
     /// Whether the network's own passkeys are off, for the Fatline one. Left out by networks where they work.
     var oldPasskeysOff: Bool? = nil
+    /// Whether this member has to set up their Fatline passkey before going on. Left out once they have, and by
+    /// networks that don't ask.
+    var setUpRequired: Bool? = nil
     /// Whether the network takes polls (NetworkPolls). Left out by networks that don't.
     var polls: Bool?
     /// Older networks show the fitted member card without requesting history.

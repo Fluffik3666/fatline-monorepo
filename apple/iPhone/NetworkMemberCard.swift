@@ -29,6 +29,8 @@ extension View {
 private struct MemberCardHost: ViewModifier {
     let editProfile: () -> Void
     @Environment(NetworkModel.self) private var model
+    /// The app's own, for links that aren't a member's.
+    @Environment(\.openURL) private var openURL
     @State private var shown: MemberCardTarget?
     /// What to do once the card has gone, so a sheet doesn't open while it's still leaving.
     @State private var afterward: (() -> Void)?
@@ -37,12 +39,18 @@ private struct MemberCardHost: ViewModifier {
         content
             .environment(\.openMember, EnvironmentAction { fid in shown = MemberCardTarget(fid: fid) })
             .environment(\.openURL, OpenURLAction { url in
-                guard let fid = FeedCast.member(in: url) else { return .systemAction }
+                guard let fid = FeedCast.member(in: url) else {
+                    openURL(url)
+                    return .handled
+                }
                 shown = MemberCardTarget(fid: fid)
                 return .handled
             })
             .onChange(of: model.selectedHost) { shown = nil }
+            .onChange(of: model.cardsClosed) { shown = nil }
             .onChange(of: model.selected?.key) { shown = nil }
+            // An invite opens Add Network, which can't come up over the card.
+            .onChange(of: model.linkedInvite) { _, invite in if invite != nil { shown = nil } }
             .sheet(item: $shown, onDismiss: {
                 afterward?()
                 afterward = nil
@@ -189,13 +197,13 @@ struct NetworkMemberCard: View {
     /// Edit Profile is the main action on your own card. On someone else's the bio comes first.
     @ViewBuilder private var action: some View {
         if isYou && full {
-            Button("Edit Profile", action: editProfile)
+            Button("Edit profile", action: editProfile)
                 .font(FatlineStyle.bodyStrong)
                 .frame(minHeight: FatlineStyle.buttonHitHeight)
                 .accessibilityIdentifier("member-card-edit-profile")
         } else if isYou {
             Button(action: editProfile) {
-                Label("Edit Profile", systemImage: "pencil")
+                Label("Edit profile", systemImage: "pencil")
                     .font(FatlineStyle.bodyStrong)
                     .foregroundStyle(FatlineStyle.ink)
                     .frame(maxWidth: .infinity, minHeight: FatlineStyle.buttonHitHeight)

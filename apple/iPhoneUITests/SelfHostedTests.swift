@@ -29,10 +29,15 @@ final class SelfHostedTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-FatlineProfile", "self-hosted-test", "-FatlineForgetNetworks", "YES"]
         app.launch()
-        join(first, as: "ada", in: app)
+        // The code deploy.sh prints: scanning it opens this link, on an app that's just been installed.
+        let claim = first.split(separator: "@")
+        app.open(try XCTUnwrap(URL(string: "fatline://join?network=\(claim[1])&invite=\(claim[0])")))
+        finishJoining(as: "ada", in: app)
         snap("Claimed")
 
         openAddNetwork(app)
+        // A Fatline passkey an earlier run left here is offered at once.
+        if springboard.otherElements["ASAuthorizationControllerContinueButton"].waitForExistence(timeout: 4) { closePasskey() }
         join(second, as: "ben", in: app)
         snap("Second network claimed")
 
@@ -91,12 +96,12 @@ final class SelfHostedTests: XCTestCase {
         show(hosts[0], app)
         let setUp = app.buttons["set-up"]
         XCTAssertTrue(setUp.waitForExistence(timeout: 15), app.debugDescription)
-        snap("Set Up")
+        snap("Set up")
         app.buttons["set-up-later"].tap()
         let row = app.buttons["set-up-row"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
-        snap("Set Up row")
+        snap("Set up row")
         row.tap()
         confirmPasskey("Make passkey")
         XCTAssertTrue(row.waitForNonExistence(timeout: 15), app.debugDescription)
@@ -135,6 +140,72 @@ final class SelfHostedTests: XCTestCase {
         XCTAssertTrue(app.buttons["sign-in-help"].waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1)
         snap("Nothing left to add")
+    }
+
+    /// An invite tapped inside the app opens Add Network there, from a post and from a member's card, and one to a
+    /// network already here only shows it. Runs after `testClaimingNetworksThenSigningInAgain`, which leaves @ben
+    /// signed in to the second network:
+    ///
+    ///     TEST_RUNNER_FATLINE_TAPPED="<invite to the first>@localhost:8787 <any code>@localhost:8788"
+    @MainActor
+    func testInvitesTappedInTheAppOpenHere() throws {
+        guard let invites = ProcessInfo.processInfo.environment["FATLINE_TAPPED"]?.split(separator: " "), invites.count == 2 else {
+            throw XCTSkip("Set TEST_RUNNER_FATLINE_TAPPED as above.")
+        }
+        let links = invites.map { invite in
+            let parts = invite.split(separator: "@")
+            return "http://\(parts[1])/i/\(parts[0])"
+        }
+        Self.enrollFaceID()
+        let app = XCUIApplication()
+        // An account server makes networks on localhost ones the app can join itself.
+        app.launchArguments = ["-FatlineProfile", "self-hosted-test", "-FatlineAccountServer", "http://localhost:1"]
+        app.launch()
+        XCTAssertTrue(app.buttons["tab-home"].waitForExistence(timeout: 10))
+        for link in links {
+            app.buttons["compose"].firstMatch.tap()
+            let text = app.textViews["network-post-text"].exists ? app.textViews["network-post-text"] : app.textFields["network-post-text"]
+            XCTAssertTrue(text.waitForExistence(timeout: 5), app.debugDescription)
+            text.typeText("Join us \(link)")
+            app.buttons["network-post"].tap()
+            XCTAssertTrue(text.waitForNonExistence(timeout: 10))
+        }
+        Thread.sleep(forTimeInterval: 2)
+        snap("Posts with invites")
+        let joined = app.links.matching(NSPredicate(format: "label CONTAINS %@", String(invites[1].split(separator: "@")[0]))).firstMatch
+        XCTAssertTrue(joined.waitForExistence(timeout: 10), app.debugDescription)
+        joined.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["network-toast"].waitForExistence(timeout: 4), app.debugDescription)
+        snap("Already in it")
+        XCTAssertEqual(app.state, .runningForeground)
+        let invite = NSPredicate(format: "label CONTAINS %@", String(invites[0].split(separator: "@")[0]))
+        let page = app.webViews.textFields["Username"]
+        app.links.matching(invite).firstMatch.tap()
+        XCTAssertTrue(page.waitForExistence(timeout: 20), app.debugDescription)
+        Thread.sleep(forTimeInterval: 1)
+        snap("From a post")
+
+        // The same post, on its author's card, which closes to make way.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.links.matching(invite).firstMatch.waitForExistence(timeout: 10))
+        app.staticTexts["ben"].firstMatch.tap()
+        let card = app.descendants(matching: .any)["member-card"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5), app.debugDescription)
+        Thread.sleep(forTimeInterval: 1)
+        snap("Card")
+        // One to the network showing closes the card, so what it says can be seen.
+        let here = NSPredicate(format: "label CONTAINS %@", String(invites[1].split(separator: "@")[0]))
+        try XCTUnwrap(app.links.matching(here).allElementsBoundByIndex.last { $0.isHittable }, app.debugDescription).tap()
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5), app.debugDescription)
+        app.staticTexts["ben"].firstMatch.tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 5), app.debugDescription)
+        Thread.sleep(forTimeInterval: 1)
+        let onCard = app.links.matching(invite).allElementsBoundByIndex.last { $0.isHittable }
+        try XCTUnwrap(onCard, app.debugDescription).tap()
+        XCTAssertTrue(page.waitForExistence(timeout: 20), app.debugDescription)
+        Thread.sleep(forTimeInterval: 1)
+        snap("From a card")
     }
 
     /// An invite to a network that takes the Fatline passkey, after `testOnePasskey`, where someone else is @ada:
@@ -176,6 +247,101 @@ final class SelfHostedTests: XCTestCase {
         snap("Joined with the invite")
     }
 
+    /// A network that requires the Fatline passkey, in three runs, restarting it in between: `join` with
+    /// `FATLINE_ACCOUNT` off, `need` with it and `SET_UP_REQUIRED` on, then `old` with `MIN_IPHONE_BUILD=99999`.
+    ///
+    ///     TEST_RUNNER_FATLINE_REQUIRED=join|need|old
+    /// An invite to another network first, with a space between, checks that one still opens.
+    ///
+    ///     TEST_RUNNER_FATLINE_INVITE=<code>@localhost:8794 TEST_RUNNER_FATLINE_ACCOUNT=http://localhost:8790
+    @MainActor
+    func testRequiredSetUp() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let step = environment["FATLINE_REQUIRED"], let server = environment["FATLINE_ACCOUNT"], let invite = environment["FATLINE_INVITE"] else {
+            throw XCTSkip("Set the three TEST_RUNNER_ values above.")
+        }
+        Self.enrollFaceID()
+        let app = XCUIApplication()
+        let profile = ["-FatlineProfile", "required-test", "-FatlineAccountServer", server]
+        let home = app.buttons["tab-home"], setUp = app.buttons["set-up-required"], later = app.buttons["set-up-continue"]
+        switch step {
+        case "join":
+            app.launchArguments = profile + ["-FatlineForgetNetworks", "YES"]
+            app.launch()
+            let invites = invite.split(separator: " ").map(String.init)
+            for (index, invite) in invites.enumerated() {
+                if index > 0 { openAddNetwork(app) }
+                if index > 0, springboard.otherElements["ASAuthorizationControllerContinueButton"].waitForExistence(timeout: 4) { closePasskey() }
+                // The other network may keep its members between runs, so a new name there.
+                join(invite, as: index < invites.count - 1 ? "guest\(Int.random(in: 1000...9999))" : "ada", in: app)
+            }
+        case "need":
+            // An earlier run today may have put it off.
+            app.launchArguments = profile + ["-fatlineSetUpLater-required-test", "{}"]
+            app.launch()
+            XCTAssertTrue(setUp.waitForExistence(timeout: 20), app.debugDescription)
+            XCTAssertFalse(later.isHittable, "only after it fails")
+            XCTAssertFalse(home.isHittable)
+            Thread.sleep(forTimeInterval: 1)
+            snap("Required")
+            if invite.contains(" ") {
+                app.buttons["set-up-switch"].tap()
+                let other = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'localhost'")).firstMatch
+                XCTAssertTrue(other.waitForExistence(timeout: 5), app.debugDescription)
+                Thread.sleep(forTimeInterval: 1)
+                snap("Switch network")
+                other.tap()
+                XCTAssertTrue(setUp.waitForNonExistence(timeout: 5), app.debugDescription)
+                XCTAssertTrue(home.isHittable, app.debugDescription)
+                show(String(invite.split(separator: "@").last ?? ""), app)
+                XCTAssertTrue(setUp.waitForExistence(timeout: 15), app.debugDescription)
+            }
+            // iOS says "closed" when it can't make one, too, so the second close lets them on.
+            for _ in 0..<2 {
+                setUp.tap()
+                closePasskey()
+                XCTAssertTrue(wait(for: setUp, toBeEnabled: 5))
+            }
+            XCTAssertTrue(later.isHittable, app.debugDescription)
+            Thread.sleep(forTimeInterval: 1)
+            snap("Didn't work")
+            later.tap()
+            XCTAssertTrue(setUp.waitForNonExistence(timeout: 5))
+            // The Lobby's welcome waited for it.
+            let welcome = app.buttons["Not now"]
+            if welcome.waitForExistence(timeout: 4) { welcome.tap() }
+            XCTAssertTrue(app.staticTexts["The Lobby is open"].waitForNonExistence(timeout: 5))
+            XCTAssertTrue(home.isHittable, app.debugDescription)
+            XCTAssertTrue(app.buttons["set-up-row"].waitForExistence(timeout: 5), app.debugDescription)
+            snap("Continued")
+            // It stays away for the day, and an app that hasn't put it off asks at once.
+            app.terminate()
+            app.launchArguments = profile
+            app.launch()
+            XCTAssertTrue(app.buttons["set-up-row"].waitForExistence(timeout: 15), app.debugDescription)
+            XCTAssertFalse(setUp.exists)
+            app.launchArguments = profile + ["-fatlineSetUpLater-required-test", "{}"]
+            app.terminate()
+            app.launch()
+            XCTAssertTrue(setUp.waitForExistence(timeout: 15), app.debugDescription)
+            setUp.tap()
+            confirmPasskey("Passkey")
+            XCTAssertTrue(setUp.waitForNonExistence(timeout: 20), app.debugDescription)
+            XCTAssertTrue(home.isHittable, app.debugDescription)
+            snap("Set up")
+        default:
+            app.launchArguments = profile
+            app.launch()
+            let alert = app.alerts["Update Fatline"]
+            XCTAssertTrue(alert.waitForExistence(timeout: 20), app.debugDescription)
+            snap("Update")
+            alert.buttons["Later"].tap()
+            XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+            XCTAssertFalse(alert.waitForExistence(timeout: 8), "once each time the app comes forward")
+            snap("After Later")
+        }
+    }
+
     @MainActor
     private func openDrawerNetworks(_ app: XCUIApplication) {
         // A fresh simulator asks about notifications over the feed, and a cover may still be closing.
@@ -211,12 +377,17 @@ final class SelfHostedTests: XCTestCase {
     @MainActor
     private func join(_ claim: String, as name: String, in app: XCUIApplication) {
         submit(claim, in: app)
+        finishJoining(as: name, in: app)
+    }
+
+    @MainActor
+    private func finishJoining(as name: String, in app: XCUIApplication) {
         let username = app.webViews.textFields["Username"]
         XCTAssertTrue(username.waitForExistence(timeout: 20), app.debugDescription)
         type(name, in: username, app)
         snap("Join page")
         // The button, with the keyboard still up: it has to stay clear of it.
-        let create = app.webViews.buttons["Create a Passkey"]
+        let create = webButton("Create a passkey", app)
         XCTAssertTrue(wait(for: create, toBeEnabled: 5))
         create.tap()
         confirmPasskey("Create passkey")
@@ -254,10 +425,16 @@ final class SelfHostedTests: XCTestCase {
         field.typeText(text)
     }
 
+    /// A button on the network's page. The page comes from the network, so an older one's capitals may differ.
+    @MainActor
+    private func webButton(_ label: String, _ app: XCUIApplication) -> XCUIElement {
+        app.webViews.buttons.matching(NSPredicate(format: "label ==[c] %@", label)).firstMatch
+    }
+
     /// The network's own sign-in page, which a network off the build's associated domain uses.
     @MainActor
     private func signInOnTheWeb(_ app: XCUIApplication) {
-        let signIn = app.webViews.buttons["Sign In with Passkey"]
+        let signIn = webButton("Sign in with passkey", app)
         XCTAssertTrue(signIn.waitForExistence(timeout: 20), app.debugDescription)
         snap("Sign-in page")
         signIn.tap()

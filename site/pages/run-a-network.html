@@ -1,0 +1,72 @@
+<!-- The text of fatline.tech/run-a-network: running your own network with network/deploy.sh. Linked
+     from the home page as Run on Cloudflare. Every claim comes from network/deploy.sh, network/client/deploy.ts
+     and network/SETUP.md; check it again when they change. The style block is this page's own: --tint
+     matches how-it-works, the plans table's rows come from Cloudflare's pricing and limits pages (read
+     November 28, 2026; networks per account is the account's cron triggers, one per network: 5 free,
+     1,000 paid), and a command scrolls rather than breaking mid-word on a narrow screen. A command block is
+     one source line with &#10; for each line break, since the build indents every line of a page. -->
+<style>
+  :root { --tint: #EEF2EB; }
+  @media (prefers-color-scheme: dark) { :root { --tint: #1A2720; } }
+  .text pre {
+    margin-top: var(--space-xs);
+    padding: var(--space-xs) var(--space-m);
+    border-radius: var(--space-xs);
+    background: var(--tint);
+    font: var(--meta)/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: pre;
+    overflow-x: auto;
+  }
+  .text code { font: 0.875em ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
+  .text pre code { font: inherit; white-space: inherit; }
+  .text table { width: 100%; margin-top: var(--space-m); border-collapse: collapse; font-size: var(--meta); }
+  .text th, .text td { padding: var(--space-xs) var(--space-xs) var(--space-xs) 0; border-top: 1px solid var(--outline); text-align: left; vertical-align: top; }
+  .text thead th { border-top: 0; color: var(--secondary); font-weight: 600; }
+  .text tbody th { font-weight: 600; }
+  .text table + p { margin-top: var(--space-m); }
+</style>
+
+<p>A Fatline network can run on your own Cloudflare account. One command sets it up, and Cloudflare’s free plan is meant to cover a small group. You become its admin by scanning a code with your iPhone.</p>
+
+<h2>What you need</h2>
+<ul>
+  <li>A Cloudflare account, with its email address verified. The free plan is enough to start.</li>
+  <li>A Mac or Linux computer with Node.js 22.18 or later, git, curl and jq.</li>
+  <li><a href="https://testflight.apple.com/join/SnTSSbrE">Fatline for iPhone</a>, on iOS 27 or later, to scan the code that makes you the admin.</li>
+</ul>
+
+<h2>Set it up</h2>
+<pre><code>git clone --depth 1 \&#10;  https://github.com/danromero/fatline-monorepo&#10;cd fatline-monorepo/network&#10;./deploy.sh</code></pre>
+<p>It signs you in to Cloudflare in your browser, makes the network’s database and picture storage, deploys it, checks it from outside, and prints a QR code. Scan the code with your iPhone’s camera to join as the admin. Whoever uses it first becomes the admin, so keep it to yourself.</p>
+<p>The network gets a free <code>workers.dev</code> address. To use a domain that’s already on your Cloudflare account, and to name the network:</p>
+<pre><code>./deploy.sh --domain social.yourdomain.com \&#10;  --title "Book Club"</code></pre>
+<p>Pick the address before anyone joins. The apps know a network by its address, so changing it later means everyone adds the network again.</p>
+
+<h2>Pictures</h2>
+<p>Pictures are kept in Cloudflare R2, which an account turns on through a checkout in the dashboard that may ask for a card. Without it, the network starts with no pictures. Turn R2 on later and run <code>./deploy.sh</code> again to add them.</p>
+
+<h2>Inviting people</h2>
+<p>In the app, Settings, then Manage Network, opens the admin pages. Make an invite link there and send it to a friend, who opens it on a phone or a computer. Nobody gets in without one. <a href="https://github.com/danromero/fatline-monorepo/blob/main/network/SETUP.md">The full guide</a> covers your own domain, updates, backups, and what still goes through Fatline.</p>
+
+<h2>Updating</h2>
+<pre><code>git pull &amp;&amp; npm ci &amp;&amp; ./deploy.sh</code></pre>
+<p>Your settings carry over. It prints the version it replaced, with the command that goes back to it.</p>
+
+<h2>What it costs</h2>
+<p>Nothing a month for a small group. Cloudflare’s free plan has daily limits, which reset at midnight UTC, and a busy network reaches its database reads first. Workers Paid, $5 a month, has none.</p>
+<table>
+  <thead><tr><th></th><th>Free</th><th>$5 a month</th></tr></thead>
+  <tbody>
+    <tr><th>Requests</th><td>100,000 a day</td><td>10 million a month</td></tr>
+    <tr><th>Rows read</th><td>5 million a day</td><td>25 billion a month</td></tr>
+    <tr><th>Rows written</th><td>100,000 a day</td><td>50 million a month</td></tr>
+    <tr><th>Database size</th><td>500 MB</td><td>10 GB</td></tr>
+    <tr><th>Networks</th><td>5 per account</td><td>Hundreds</td></tr>
+    <tr><th>Past a limit</th><td>Stops for the day</td><td>Billed for the extra</td></tr>
+  </tbody>
+</table>
+<p>Pictures cost the same on both: R2 stores 10 GB a month for free, and Cloudflare makes 5,000 new picture sizes a month for free, two per picture. On Workers Paid, deploy with <code>--var DAILY_READS=off</code> to lift each member’s daily reading limit too. These are Cloudflare’s limits as of November 2026, so check its pricing for yours.</p>
+
+<h2>Before you start</h2>
+<p>Nothing on a network is end-to-end encrypted, so whoever can open your Cloudflare account can read everything posted there. <a href="/how-it-works">How it works</a> explains what the admin can and can’t do.</p>
+<p>The <a href="https://github.com/danromero/fatline-monorepo/blob/main/network/SETUP.md">setup guide</a> has every option, written so a coding agent can follow it too. Stuck? <a href="https://github.com/danromero/fatline-monorepo/issues">Open an issue on GitHub</a>. Issues are public, so leave out your admin code and invite links.</p>

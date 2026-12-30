@@ -318,7 +318,7 @@ struct NetworkLobbyView: View {
                     }
                     .buttonStyle(.plain)
                     .contextMenu {
-                        Button("Try Again", systemImage: "arrow.clockwise") { model.retryInLobby(said.id) }
+                        Button("Try again", systemImage: "arrow.clockwise") { model.retryInLobby(said.id) }
                         Button("Delete", systemImage: "trash", role: .destructive) { model.lobby.discard(said.id) }
                     }
                     .accessibilityElement(children: .combine)
@@ -389,7 +389,7 @@ struct NetworkLobbyView: View {
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .circle)
         .glassEffectID("hide-keyboard", in: glass)
-        .accessibilityLabel("Hide Keyboard")
+        .accessibilityLabel("Hide keyboard")
         .accessibilityIdentifier("network-lobby-hide-keyboard")
     }
 

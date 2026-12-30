@@ -373,6 +373,44 @@ final class FatlineAccountTests: XCTestCase {
         XCTAssertTrue(FatlineSetUp(account: nil, defaults: defaults).asked, "once per install")
     }
 
+    func testRequiredSetUpIsPutOffOnlyAfterItFails() async throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "set-up-\(UUID().uuidString)"))
+        let host = try XCTUnwrap(NetworkClient.associatedDomain).replacingOccurrences(of: "*.", with: "pine.")
+        try XCTSkipUnless(NetworkClient.ownPasskeySheetServes(host))
+        var asked = member(host, linked: false)
+        let server = FakeNetwork([(200, Self.options), (200, Self.options), (200, Self.options)])
+        let setUp = FatlineSetUp(account: account(server, Seen(), use: { throw PasskeySheet.Problem.cancelled }), defaults: defaults)
+        XCTAssertFalse(setUp.isRequired(asked), "the network hasn't said so")
+        asked.setUpRequired = true
+        XCTAssertTrue(setUp.isRequired(asked))
+        var linked = asked
+        linked.fatlineLinked = true
+        XCTAssertFalse(setUp.isRequired(linked))
+
+        let model = NetworkModel(memberships: [asked], transport: Networks([host: false]).transport)
+        setUp.continueForNow(host)
+        XCTAssertTrue(setUp.isRequired(asked), "nothing has failed")
+        await setUp.run(host, model: model)
+        XCTAssertFalse(setUp.canContinue, "closing the sheet isn't failing")
+        await setUp.run(host, model: model)
+        XCTAssertTrue(setUp.canContinue, "but nobody is locked out")
+        XCTAssertFalse(setUp.showing, "the required screen says it, not the sheet")
+
+        setUp.continueForNow(host)
+        XCTAssertFalse(setUp.isRequired(asked))
+        XCTAssertTrue(setUp.asked, "so the row shows")
+        XCTAssertFalse(FatlineSetUp(account: account(server, Seen()), defaults: defaults).isRequired(asked), "kept across launches")
+        XCTAssertFalse(setUp.isRequired(asked, now: .now.addingTimeInterval(86_000)))
+        XCTAssertTrue(setUp.isRequired(asked, now: .now.addingTimeInterval(86_401)), "a day later it asks again")
+        XCTAssertTrue(setUp.isRequired(asked, now: .now.addingTimeInterval(-3_600)), "a clock set back doesn't stretch it")
+    }
+
+    func testWhatTheNetworkRequiresIsRead() throws {
+        let said = #"{"name":"Pine","setUpRequired":true,"you":{"fid":7,"username":"ada","displayName":"","bio":"","role":"member","joined":1,"muted":false,"fatlineLinked":false}}"#
+        XCTAssertEqual(try JSONDecoder().decode(NetworkInfo.self, from: Data(said.utf8)).setUpRequired, true)
+        XCTAssertNil(try JSONDecoder().decode(NetworkInfo.self, from: Data(Self.info(linked: false).utf8)).setUpRequired)
+    }
+
     func testSetUpMakesOnePasskeyAndLinksOnlyNetworksThatTakeIt() async throws {
         let domain = try XCTUnwrap(NetworkClient.associatedDomain).replacingOccurrences(of: "*.", with: "")
         let (pine, elm, oak, ash) = ("pine.\(domain)", "elm.\(domain)", "oak.\(domain)", "ash.\(domain)")

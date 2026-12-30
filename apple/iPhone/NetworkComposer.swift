@@ -471,9 +471,9 @@ struct NetworkComposer: View {
                     // A network deployed without a place to keep pictures takes none, so there's no button.
                     if networkPictures != 0 {
                         Menu {
-                            Button("Photo Library", systemImage: "photo.on.rectangle") { choosing = true }
+                            Button("Photo library", systemImage: "photo.on.rectangle") { choosing = true }
                             if canPaste {
-                                Button("Paste Picture", systemImage: "doc.on.clipboard", action: paste)
+                                Button("Paste picture", systemImage: "doc.on.clipboard", action: paste)
                             }
                         } label: {
                             Image(systemName: "photo")
@@ -488,7 +488,7 @@ struct NetworkComposer: View {
                         .buttonStyle(.plain)
 
                         .disabled(roomForImages == 0 || pollOn)
-                        .accessibilityLabel(roomForImages > 0 ? "Add Image" : "Add Image. \(NetworkMessages.pictureLimitText(network: networkPictures))")
+                        .accessibilityLabel(roomForImages > 0 ? "Add image" : "Add image. \(NetworkMessages.pictureLimitText(network: networkPictures))")
                         .accessibilityIdentifier("network-add-image")
                     }
                     if offersPoll {
@@ -504,7 +504,7 @@ struct NetworkComposer: View {
                         }
                         .buttonStyle(.plain)
                         .disabled(!canPoll && !pollOn)
-                        .accessibilityLabel(pollOn ? "Remove Poll" : "Add Poll")
+                        .accessibilityLabel(pollOn ? "Remove poll" : "Add poll")
                         .accessibilityIdentifier("network-add-poll")
                     }
                 }

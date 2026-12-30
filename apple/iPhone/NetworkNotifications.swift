@@ -25,7 +25,7 @@ struct NetworkNotificationsView: View {
                     footnote("This build has no push relay.")
                 } else if push.offInSettings {
                     Button(action: openSettings) {
-                        SettingsRow(symbol: "gearshape", title: "Turn On in iOS Settings", trailing: "arrow.up.right")
+                        SettingsRow(symbol: "gearshape", title: "Turn on in iOS Settings", trailing: "arrow.up.right")
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint("Opens Settings")

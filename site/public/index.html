@@ -1,0 +1,201 @@
+<!doctype html>
+<!-- Made by app-site from site.json and pages/. Edit those, then run site.py build. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="generator" content="app-site">
+  <title>Fatline</title>
+  <meta name="theme-color" content="#FDFBF7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121B16" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://fatline.tech/">
+  <meta property="og:title" content="Fatline">
+  <meta property="og:image" content="https://fatline.tech/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <style>
+    @font-face {
+      font-family: Inter;
+      src: url("fonts/Inter-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: Inter;
+      src: url("fonts/Inter-SemiBold.woff2") format("woff2");
+      font-weight: 600;
+      font-display: swap;
+    }
+
+    /* The app's colors, from site.json. Change them there. */
+    :root {
+      color-scheme: light dark;
+      --paper: #FDFBF7;
+      --ink: #0A2F1D;
+      --secondary: #54635A;
+      --action: #0A2F1D;
+      --action-ink: #FDFBF7;
+      --outline: #C5CEC6;
+      --field: #ECEFE8;
+      --space-xs: 8px;
+      --space-m: 16px;
+      --space-l: 24px;
+      --space-xl: 32px;
+      --space-xxl: 48px;
+      --space-3xl: 96px;
+      --control: 44px;
+      --meta: 14px;
+      --headline: clamp(36px, 5.2vw, 68px);
+      --column: 1120px;
+      --body-color: #1C1C1E;
+      --edge: rgb(255 255 255 / 0.12);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #121B16;
+        --ink: #F0F1E9;
+        --secondary: #AAB8AF;
+        --action: #C0D8C7;
+        --action-ink: #0A2F1D;
+        --outline: #506256;
+        --field: #1A2720;
+      }
+    }
+
+    * { box-sizing: border-box; margin: 0; }
+
+    body {
+      padding: 0 var(--space-m) var(--space-3xl);
+      background: var(--paper);
+      color: var(--ink);
+      font: 400 16px/1.5 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    header, main { max-width: var(--column); margin-inline: auto; }
+    a { color: inherit; text-decoration: none; }
+
+    header { display: flex; align-items: center; justify-content: space-between; height: 72px; }
+    .name { display: flex; align-items: center; gap: var(--space-xs); min-height: var(--control); font-weight: 600; }
+    .name img { width: 28px; height: 28px; border-radius: 7px; } /* layout-ok: the icon's own corner, a quarter */
+    nav { display: flex; gap: var(--space-l); color: var(--secondary); font-size: var(--meta); }
+    nav a { display: flex; align-items: center; min-height: var(--control); }
+    nav a:hover { color: var(--ink); }
+
+    .hero { padding-block: clamp(48px, 9vh, 96px) clamp(48px, 7vh, 64px); }
+    h1 { font-size: var(--headline); font-weight: 600; line-height: 1.06; letter-spacing: -0.035em; text-wrap: balance; }
+    h1 span { display: block; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-m) var(--space-xs); margin-top: var(--space-xl); }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--control);
+      padding: 0 20px; /* layout-ok: a hugging capsule's own inset */
+      border-radius: calc(var(--control) / 2);
+      background: var(--field);
+      font-weight: 600;
+    }
+    .button.primary { background: var(--action); color: var(--action-ink); }
+    .note { flex-basis: 100%; color: var(--secondary); font-size: var(--meta); }
+    a:active { opacity: 0.78; }
+    a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+    /* Each benefit belongs to its own screen: under it in columns, above it on a phone. */
+    .tour {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-xxl);
+      padding: 0;
+      list-style: none;
+    }
+    .tour li {
+      display: flex;
+      flex-direction: column-reverse;
+      justify-content: flex-end;
+      gap: var(--space-m);
+      container-type: inline-size;
+    }
+    .tour h2 { font-size: inherit; font-weight: 600; line-height: inherit; }
+    .tour p { color: var(--secondary); text-wrap: balance; }
+    .window { overflow: hidden; aspect-ratio: 1 / 1.96; mask-image: linear-gradient(#000 88%, transparent); }
+    /* A phone, drawn in proportion to the column it fills. */
+    .phone {
+      --w: 100cqi;
+      width: var(--w);
+      height: calc(var(--w) * 2.158);
+      padding: calc(var(--w) * 0.024);
+      border-radius: calc(var(--w) * 0.155);
+      background: var(--body-color);
+      box-shadow: inset 0 0 0 1px var(--edge);
+    }
+    .screen { position: relative; overflow: hidden; height: 100%; border-radius: calc(var(--w) * 0.131); background: var(--paper); }
+    .screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .screen::after {
+      content: "";
+      position: absolute;
+      top: 1.6%;
+      left: 50%;
+      width: 31%;
+      height: 4.2%;
+      border-radius: 99px; /* layout-ok: the island, a capsule */
+      background: #000;
+      transform: translateX(-50%);
+    }
+
+    @media (max-width: 767px) {
+      header { height: 64px; }
+      /* A benefit and its screen are one group, 24 apart; groups are three times that. */
+      .hero { padding-block: var(--space-xl) calc(var(--space-l) * 3); }
+      h1 span { display: inline; }
+      .button { padding-inline: var(--space-m); }
+      .tour { grid-template-columns: minmax(0, 400px); gap: calc(var(--space-l) * 3); }
+      .tour li { flex-direction: column; gap: var(--space-l); }
+      .window { aspect-ratio: 1 / var(--short, 1.96); }
+    }
+    /* "Download via TestFlight" and a short quiet button share a line down to 360. */
+    @media (max-width: 401px) {
+      .button { padding-inline: 12px; font-size: 15px; letter-spacing: -0.01em; } /* layout-ok: 12 is on the scale */
+    }
+    /* Stacked, the note stays under the download it describes. */
+    @media (max-width: 359px) {
+      .button:not(.primary) { order: 1; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="name" href="/"><img src="icon.png" width="28" height="28" alt="">Fatline</a>
+    <nav aria-label="Fatline">
+      <a href="/how-it-works">How it works</a>
+      <a href="https://github.com/danromero/fatline-monorepo">GitHub</a>
+    </nav>
+  </header>
+  <main>
+    <div class="hero">
+      <h1><span>A private social network</span> <span>for people you know</span></h1>
+      <div class="actions">
+        <a class="button primary" href="https://testflight.apple.com/join/SnTSSbrE">Download via TestFlight</a>
+        <a class="button" href="/run-a-network">Run your own</a>
+        <p class="note">iOS 27 or later</p>
+      </div>
+    </div>
+    <ul class="tour">
+      <li>
+        <div><h2>Twitter-style feed</h2><p>Posts, photos and replies.</p></div>
+        <div class="window"><div class="phone"><div class="screen"><picture><source srcset="tour/feed-dark.webp" media="(prefers-color-scheme: dark)"><img src="tour/feed-light.webp" width="960" height="2088" alt="Home: lina asks, “How are you getting good design out of agents? Mine write great code and ugly screens.” carmen replies, “Give it one app you love. Say match this.” brooks posts photos of dinner" fetchpriority="high"></picture></div></div></div>
+      </li>
+      <li>
+        <div><h2>Instagram-style stories</h2><p>Gone after 24 hours.</p></div>
+        <div class="window"><div class="phone"><div class="screen"><picture><img src="tour/story.webp" width="960" height="2088" alt="A story from owen: a ski slope at sunset, “Last run”" loading="lazy"></picture></div></div></div>
+      </li>
+      <li>
+        <div><h2>Private</h2><p>Join by invite. Only members can read it.</p></div>
+        <div class="window" style="--short: 1.6"><div class="phone"><div class="screen"><picture><source srcset="tour/private-dark.webp" media="(prefers-color-scheme: dark)"><img src="tour/private-light.webp" width="960" height="2088" alt="What a screenshot of Elm Street shows: “No screenshots. What’s posted in Elm Street stays in Elm Street.”" loading="lazy"></picture></div></div></div>
+      </li>
+    </ul>
+  </main>
+</body>
+</html>

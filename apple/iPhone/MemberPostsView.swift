@@ -11,6 +11,7 @@ struct MemberPostsSheet: View {
     @State private var pictures = PictureViewerHost()
     @Namespace private var zoom
     @Environment(NetworkModel.self) private var model
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -20,7 +21,10 @@ struct MemberPostsSheet: View {
         }
         .environment(\.openMember, EnvironmentAction<UInt64>(id: zoom) { path.append($0) })
         .environment(\.openURL, OpenURLAction { url in
-            guard let fid = FeedCast.member(in: url) else { return .systemAction }
+            guard let fid = FeedCast.member(in: url) else {
+                openURL(url)
+                return .handled
+            }
             path.append(fid)
             return .handled
         })
@@ -112,6 +116,7 @@ private struct MemberPostsView: View {
 
     @Environment(NetworkModel.self) private var model
     @Environment(\.scenePhase) private var phase
+    @Environment(\.openURL) private var openURL
     @State private var posts = ProfileTab(.posts)
     @State private var replies = ProfileTab(.replies)
     @State private var kind = MemberPosts.Kind.posts
@@ -191,7 +196,10 @@ private struct MemberPostsView: View {
         .refreshable { if !muted { await selected.read(model, fid: fid, refresh: true) } }
         .environment(\.openMember, EnvironmentAction(id: ObjectIdentifier(selected)) { visit($0, in: selected) })
         .environment(\.openURL, OpenURLAction { url in
-            guard let author = FeedCast.member(in: url) else { return .systemAction }
+            guard let author = FeedCast.member(in: url) else {
+                openURL(url)
+                return .handled
+            }
             visit(author, in: selected)
             return .handled
         })
@@ -228,7 +236,7 @@ private struct MemberPostsView: View {
         if let problem = selected.problem {
             VStack(spacing: FatlineStyle.itemGap) {
                 note(problem)
-                Button("Try Again") {
+                Button("Try again") {
                     Task { await selected.read(model, fid: fid, refresh: selected.retryFirst, retry: true) }
                 }
                 .font(FatlineStyle.bodyStrong)

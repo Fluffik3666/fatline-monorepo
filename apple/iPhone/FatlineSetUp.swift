@@ -3,12 +3,20 @@ import SwiftUI
 // Set Up: the one Fatline passkey for someone who is already in a network.
 // Asked once on this iPhone, on opening the feed; after that a row at the top of the feed
 // asks until it's done. They stay signed in throughout, and nothing else about their account changes.
+// Once the network says it's required (`setUpRequired`), a screen over the network asks instead, with no Not Now.
 
 /// Where Set Up stands on the network showing.
 @Observable @MainActor
 final class FatlineSetUp {
     /// This iPhone has been asked. Kept across networks: another one that wants it shows only its row.
     static let askedKey = "fatlineSetUpAsked" + DevProfile.suffix
+    /// When Continue for now was last tapped, by network, in seconds.
+    static let laterKey = "fatlineSetUpLater" + DevProfile.suffix
+    /// Closing the passkey sheet isn't a failed try, but iOS also says "closed" when it can't make a passkey, as with
+    /// iCloud Keychain off. So this many in a row offers Continue for now, and nobody is locked out.
+    static let closedTries = 2
+    /// How long Continue for now lasts, in seconds: a day, as in the web app.
+    static let laterLasts: TimeInterval = 24 * 60 * 60
 
     private(set) var asked: Bool
     var showing = false {
@@ -18,16 +26,22 @@ final class FatlineSetUp {
     private(set) var working = false
     /// Why the last try didn't work, which the sheet says in place of its own line.
     private(set) var problem: String?
+    /// Setting up failed, so the required screen can be put off for a day.
+    private(set) var canContinue = false
+    private var later: [String: Double]
+    @ObservationIgnored private var closed = 0
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let account: FatlineAccount?
 
     static let failed = "That didn’t work. You’re still signed in, so try again any time."
+    static let failedRequired = "That didn’t work. Try again, or continue for now and we’ll ask again tomorrow."
 
     init(account: FatlineAccount? = .shared, defaults: UserDefaults = .standard) {
         self.account = account
         self.defaults = defaults
         asked = defaults.bool(forKey: Self.askedKey)
+        later = defaults.dictionary(forKey: Self.laterKey) as? [String: Double] ?? [:]
     }
 
     /// Whether `membership` takes the Fatline passkey and doesn't have this member's yet. A network that doesn't
@@ -35,6 +49,34 @@ final class FatlineSetUp {
     func isDue(_ membership: NetworkMembership) -> Bool {
         membership.status == .approved && membership.fatlineLinked == false && membership.hasOwnDevice
             && account?.serves(membership.host) == true
+    }
+
+    /// Whether the network won't go on without it. Continue for now puts it off for a day.
+    func isRequired(_ membership: NetworkMembership, now: Date = .now) -> Bool {
+        guard membership.setUpRequired == true, isDue(membership) else { return false }
+        guard let put = later[membership.host] else { return true }
+        // A clock set back since doesn't stretch it.
+        return !(0..<Self.laterLasts).contains(now.timeIntervalSince1970 - put)
+    }
+
+    /// Continue for now: the row at the top of the feed asks until then.
+    func continueForNow(_ host: String, now: Date = .now) {
+        guard canContinue, !working else { return }
+        later[host] = now.timeIntervalSince1970
+        defaults.set(later, forKey: Self.laterKey)
+        defaults.set(true, forKey: Self.askedKey)
+        asked = true
+        problem = nil
+        canContinue = false
+        closed = 0
+    }
+
+    /// The required screen comes up fresh, whatever a try from the row or the sheet said before.
+    func startOver() {
+        guard !working else { return }
+        problem = nil
+        canContinue = false
+        closed = 0
     }
 
     func ask() {
@@ -48,24 +90,35 @@ final class FatlineSetUp {
     /// Closing the passkey sheet leaves everything as it was.
     func run(_ host: String, model: NetworkModel) async {
         guard !working, let account else { return }
+        let required = model.memberships.first { $0.host == host }.map { isRequired($0) } == true
         working = true
         defer { working = false }
         do {
             try await Self.setUp(host, model: model, account: account)
             problem = nil
+            canContinue = false
+            closed = 0
             showing = false
             Platform.haptic(.done)
             model.toast = "You’re set up"
         } catch PasskeySheet.Problem.cancelled {
-            return
+            guard required else { return }
+            closed += 1
+            if closed >= Self.closedTries {
+                problem = Self.failedRequired
+                canContinue = true
+            }
         } catch is CancellationError {
             return
         } catch {
             // Only this one can't be put right by trying again.
             let refusal = error as? NetworkRefusal
-            problem = refusal?.code == "fatline-linked" ? refusal?.message ?? Self.failed : Self.failed
+            let words = required ? Self.failedRequired : Self.failed
+            problem = refusal?.code == "fatline-linked" ? refusal?.message ?? words : words
+            canContinue = true
             Platform.haptic(.problem)
-            showing = true
+            // The required screen is up already, and says it itself.
+            if !required { showing = true }
         }
     }
 
@@ -96,7 +149,7 @@ struct FatlineSetUpAsk: ViewModifier {
     let clear: Bool
     @Environment(NetworkModel.self) private var model
 
-    private var due: Bool { clear && !setUp.asked && !setUp.showing && setUp.isDue(membership) }
+    private var due: Bool { clear && !setUp.asked && !setUp.showing && setUp.isDue(membership) && !setUp.isRequired(membership) }
 
     func body(content: Content) -> some View {
         @Bindable var setUp = setUp
@@ -112,6 +165,106 @@ struct FatlineSetUpAsk: ViewModifier {
                 FatlineSetUpSheet(setUp: setUp) { Task { await setUp.run(membership.host, model: model) } }
                     .tint(FatlineStyle.action)
             }
+    }
+}
+
+/// Set Up once the network requires it: over the whole network, with no Not Now. An overlay, so nothing under it is
+/// lost and anything open over the network, such as the composer, closes onto it.
+struct FatlineSetUpRequired: ViewModifier {
+    let membership: NetworkMembership
+    let setUp: FatlineSetUp
+    /// They're in the middle of something, such as writing a post. It comes up after.
+    let busy: Bool
+    /// It's up, so the feed under it isn't being read.
+    @Binding var covers: Bool
+    @Environment(NetworkModel.self) private var model
+    @State private var typing = false
+    /// Read again as the app comes forward, which may be the next day.
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var wanted: Bool { setUp.isRequired(membership) }
+    /// The screen covers the network menu, and what this network needs shouldn't keep anyone out of the rest.
+    private var others: [NetworkMembership] { model.memberships.filter { $0.host != membership.host } }
+    /// Once up it stays, unless a notification opens the Lobby or a post they sent fails.
+    private var up: Bool { wanted && !busy && (covers || !typing) }
+
+    func body(content: Content) -> some View {
+        content
+            // Nothing under it can be tapped, and as a modal it's all that's read out. `accessibilityHidden` here would
+            // also show the closed drawer, which hides itself.
+            .allowsHitTesting(!up)
+            .overlay {
+                if up {
+                    FatlineSetUpScreen(network: membership.title, setUp: setUp, others: others, open: { model.select($0) }) {
+                        Task { await setUp.run(membership.host, model: model) }
+                    } later: {
+                        setUp.continueForNow(membership.host)
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityAddTraits(.isModal)
+                }
+            }
+            .onChange(of: up, initial: true) { _, up in
+                if up, !covers { setUp.startOver() }
+                covers = up
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in typing = false }
+    }
+}
+
+private struct FatlineSetUpScreen: View {
+    let network: String
+    let setUp: FatlineSetUp
+    /// Their other networks, which Switch network lists until Continue for now takes its place.
+    let others: [NetworkMembership]
+    let open: (String) -> Void
+    let go: () -> Void
+    let later: () -> Void
+
+    var body: some View {
+        SignInHero(title: "Set up your Fatline passkey",
+                   detail: setUp.problem ?? "\(network) now needs it. It takes one Face ID, and your account and posts stay just as they are.",
+                   detailIsProblem: setUp.problem != nil) {
+            FatlineHeroMark()
+        } trouble: {
+        } actions: {
+            Button(action: go) {
+                Label(setUp.working ? "Setting up…" : setUp.problem == nil ? "Set up" : "Try again", systemImage: "faceid")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(FatlinePrimaryButton(isWorking: setUp.working))
+            .accessibilityIdentifier("set-up-required")
+            // Holds its place, so Set Up doesn't move when it comes.
+            Button(action: later) {
+                Text("Continue for now").font(FatlineStyle.bodyStrong)
+                    .frame(maxWidth: .infinity, minHeight: FatlineStyle.regularButtonHeight)
+                    .overlay { Capsule().strokeBorder(FatlineStyle.outline, lineWidth: 1) }
+                    .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .opacity(setUp.canContinue ? 1 : 0)
+            .disabled(!setUp.canContinue)
+            .accessibilityHidden(!setUp.canContinue)
+            .accessibilityIdentifier("set-up-continue")
+            .overlay {
+                if !setUp.canContinue, !others.isEmpty {
+                    Menu {
+                        ForEach(others) { other in
+                            Button(other.title) { open(other.host) }
+                        }
+                    } label: {
+                        Text("Switch network")
+                            .font(FatlineStyle.metaStrong).foregroundStyle(FatlineStyle.ink)
+                            .frame(maxWidth: .infinity, minHeight: FatlineStyle.buttonHitHeight)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("set-up-switch")
+                }
+            }
+        }
+        .disabled(setUp.working)
     }
 }
 
@@ -140,13 +293,13 @@ private struct FatlineSetUpSheet: View {
                     .padding(.bottom, FatlineStyle.sectionGap)
                 VStack(spacing: FatlineStyle.groupGap) {
                     Button(action: go) {
-                        Label(setUp.working ? "Setting Up…" : setUp.problem == nil ? "Set Up" : "Try Again", systemImage: "faceid")
+                        Label(setUp.working ? "Setting up…" : setUp.problem == nil ? "Set up" : "Try again", systemImage: "faceid")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(FatlinePrimaryButton(isWorking: setUp.working))
                     .accessibilityIdentifier("set-up")
                     Button { setUp.showing = false } label: {
-                        Text("Not Now").font(FatlineStyle.bodyStrong)
+                        Text("Not now").font(FatlineStyle.bodyStrong)
                             .frame(maxWidth: .infinity, minHeight: FatlineStyle.regularButtonHeight)
                             .overlay { Capsule().strokeBorder(FatlineStyle.outline, lineWidth: 1) }
                             .contentShape(.capsule)
@@ -185,7 +338,7 @@ struct FatlineSetUpRow: View {
                 .font(FatlineStyle.bodyStrong)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Button(setUp.working ? "Setting Up…" : "Set Up", action: go)
+            Button(setUp.working ? "Setting up…" : "Set up", action: go)
                 .buttonStyle(FatlinePrimaryButton(isWorking: setUp.working))
                 .fixedSize()
                 .disabled(setUp.working)

@@ -45,7 +45,7 @@ struct NetworkProfileView: View {
                 pictureLayout {
                     picture
                     VStack(alignment: .leading, spacing: FatlineStyle.castGap) {
-                        let pictureTitle = changingPicture ? "Changing…" : "Change Picture"
+                        let pictureTitle = changingPicture ? "Changing…" : "Change picture"
                         PhotosPicker(selection: $picked, matching: .images, preferredItemEncoding: .current) {
                             Text(pictureTitle)
                         }

@@ -15,6 +15,8 @@ There's an iPhone app, for iOS 27 or later, and a web app for computers that eac
 | --- | --- | --- |
 | [`apple`](apple) | The iPhone app | [Join the beta on TestFlight](https://testflight.apple.com/join/SnTSSbrE) |
 | [`network`](network) | A network's server, a Cloudflare Worker on D1 and R2, and the web app it serves | [Try it locally](network/README.md#try-it), or [deploy it](network/SETUP.md) |
+| [`account`](account) | The server behind the one Fatline passkey. Fatline runs it, and your own network doesn't need it | |
+| [`site`](site) | [fatline.tech](https://fatline.tech). Your own network doesn't need it either | |
 | [`docs`](docs) | What a network server answers, how apps sign what they send, and how the feed groups replies ([NETWORK.md](docs/NETWORK.md)) | |
 
 ## How it works

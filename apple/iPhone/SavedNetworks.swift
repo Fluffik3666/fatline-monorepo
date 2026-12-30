@@ -179,7 +179,7 @@ struct SavedNetworkRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: FatlineStyle.groupGap) {
-                NetworkMark(name: entry.title)
+                NetworkMark(name: entry.title, known: false)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(verbatim: entry.title).font(FatlineStyle.bodyStrong)
                     if entry.name != nil {
@@ -229,7 +229,7 @@ struct SavedNetworkSettings: View {
             .toolbar { Button("Done") { dismiss() } }
             .confirmationDialog("Forget \(removing?.title ?? "network") on all devices?", isPresented: Binding(
                 get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { entry in
-                Button("Forget Network", role: .destructive) { Task { await model.saved.forget(entry.host) } }
+                Button("Forget network", role: .destructive) { Task { await model.saved.forget(entry.host) } }
             }
         }
     }
