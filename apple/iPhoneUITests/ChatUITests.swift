@@ -57,6 +57,22 @@ final class ChatUITests: XCTestCase {
         XCTAssertTrue(app.buttons["event-yes"].waitForExistence(timeout: 10), app.debugDescription)
         springboardAllow()
         snap("Event")
+        // A poll, voted in.
+        app.buttons["chat-add"].tap()
+        app.buttons["Poll"].tap()
+        let question = app.textFields["poll-question"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        question.tap()
+        question.typeText("Coffee or tea?")
+        for (index, choice) in ["Coffee", "Tea"].enumerated() {
+            app.textFields["poll-choice-\(index)"].tap()
+            app.textFields["poll-choice-\(index)"].typeText(choice)
+        }
+        app.buttons["poll-send"].tap()
+        XCTAssertTrue(app.buttons["poll-option-0"].waitForExistence(timeout: 10), app.debugDescription)
+        app.buttons["poll-option-0"].tap()
+        XCTAssertTrue(app.staticTexts["1 voted"].waitForExistence(timeout: 5), app.debugDescription)
+        snap("Poll")
         app.buttons["chat-details"].tap()
         XCTAssertTrue(app.navigationBars["Chat settings"].waitForExistence(timeout: 5))
         snap("Details")

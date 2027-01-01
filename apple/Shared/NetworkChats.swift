@@ -29,9 +29,17 @@ struct ChatLine: Codable, Equatable, Identifiable, Sendable {
     /// When it goes from this device, in Unix seconds.
     var expires: Int64? = nil
     var ttl: Int64? = nil
+    /// A poll's choices, whether more than one can be picked, and what each person picked.
+    var options: [String]? = nil
+    var many: Bool? = nil
+    var votes: [UInt64: [Int]]? = nil
+    /// When its author last changed its words, in Unix seconds.
+    var edited: Int64? = nil
+    /// Sent without a notification.
+    var silent: Bool? = nil
 
     /// The message it was sent as, to send it again.
-    var words: ChatWords { ChatWords(kind: kind ?? .text, text: text, target: reply, file: file, at: at, place: place, ttl: ttl) }
+    var words: ChatWords { ChatWords(kind: kind ?? .text, text: text, target: reply, file: file, at: at, place: place, ttl: ttl, options: options, many: many) }
 }
 
 struct ChatThread: Codable, Equatable, Identifiable, Sendable {
@@ -54,6 +62,12 @@ struct ChatThread: Codable, Equatable, Identifiable, Sendable {
     var seen: [UInt64: Int64]? = nil
     /// The newest line you've told them you read.
     var told: String? = nil
+    /// The message pinned for everyone, and when that was set.
+    var pin: String? = nil
+    var pinned: Int64? = nil
+    /// Kept at the top of your list, and what you'd typed and not sent. Yours alone.
+    var top: Bool? = nil
+    var draft: String? = nil
 
     var ttl: Int64? { timer.flatMap { $0 > 0 ? $0 : nil } }
     var newest: ChatLine? { lines.last }
@@ -208,7 +222,7 @@ final class NetworkChats {
 
     var you: UInt64 { membership.fid }
     /// Chats with anything in them, the newest first.
-    var threads: [ChatThread] { kept.threads.filter { !$0.lines.isEmpty }.sorted { ($0.newest?.time ?? 0) > ($1.newest?.time ?? 0) } }
+    var threads: [ChatThread] { kept.threads.filter { !$0.lines.isEmpty }.sorted { ($0.top == true ? 1 : 0, $0.newest?.time ?? 0) > ($1.top == true ? 1 : 0, $1.newest?.time ?? 0) } }
     var unread: Int { kept.threads.reduce(0) { $0 + $1.unread } }
 
     func isFor(_ other: NetworkMembership) -> Bool {
@@ -292,7 +306,7 @@ final class NetworkChats {
         saw([message.sender.deviceKey], of: message.fid)
         let trusted = kept.trust.trusts(message.sender.deviceKey, of: message.fid)
         switch words.kind {
-        case .text, .photo, .voice, .event:
+        case .text, .photo, .voice, .event, .poll:
             // Yours, sent from here: the network has it.
             if let line = kept.threads[index].lines.firstIndex(where: { $0.id == message.id && $0.fid == message.fid }) {
                 kept.threads[index].lines[line].state = .sent
@@ -302,12 +316,12 @@ final class NetworkChats {
             let expires = words.ttl.flatMap { $0 > 0 ? message.time + $0 : nil }
             guard expires.map({ $0 > now() }) ?? true else { return }
             add(ChatLine(id: message.id, fid: message.fid, time: message.time, text: words.text, reply: words.target, unconfirmed: !trusted,
-                         kind: words.kind == .text ? nil : words.kind, file: words.file, at: words.at, place: words.place, expires: expires, ttl: words.ttl), to: index)
+                         kind: words.kind == .text ? nil : words.kind, file: words.file, at: words.at, place: words.place, expires: expires, ttl: words.ttl, options: words.options, many: words.many), to: index)
             typists[message.chat]?[message.fid] = nil
             if message.fid != you {
                 if onScreen == message.chat { tellRead(message.chat) } else { kept.threads[index].unread += 1 }
             }
-        case .reaction, .unsend, .rsvp, .read, .group, .timer:
+        case .reaction, .unsend, .rsvp, .vote, .edit, .read, .group, .timer, .pin:
             // From a device that may not be theirs, a change to what they said before is worth nothing.
             guard trusted else { return }
             apply(words, from: message.fid, to: index, time: message.time)
@@ -330,12 +344,30 @@ final class NetworkChats {
             kept.threads[index].timed = time
             note(ChatTimer.said(words.ttl ?? 0), by: fid, at: time, to: index)
             return
+        case .pin:
+            guard time >= kept.threads[index].pinned ?? 0, kept.threads[index].lines.contains(where: { $0.id == words.target && !$0.notice && !$0.unsent }) else { return }
+            kept.threads[index].pin = words.text == "on" ? words.target : nil
+            kept.threads[index].pinned = time
+            note(words.text == "on" ? "pinned a message" : "unpinned a message", by: fid, at: time, to: index)
+            return
         default: break
         }
         guard let line = kept.threads[index].lines.firstIndex(where: { $0.id == words.target && !$0.notice }) else { return }
         if words.kind == .read {
             let read = kept.threads[index].lines[line].time
             if fid != you { kept.threads[index].seen = (kept.threads[index].seen ?? [:]).merging([fid: read]) { max($0, $1) } }
+        } else if words.kind == .vote {
+            guard let options = kept.threads[index].lines[line].options, let picks = words.picks, picks.allSatisfy(options.indices.contains),
+                  picks.count <= 1 || kept.threads[index].lines[line].many == true else { return }
+            var votes = kept.threads[index].lines[line].votes ?? [:]
+            votes[fid] = picks.isEmpty ? nil : picks
+            kept.threads[index].lines[line].votes = votes
+        } else if words.kind == .edit {
+            // Its author's alone, and only words: a poll's choices or an event's time stay as people answered them.
+            let now = kept.threads[index].lines[line]
+            guard now.fid == fid, !now.unsent, now.kind == nil || now.kind == .photo, time >= now.edited ?? 0 else { return }
+            kept.threads[index].lines[line].text = words.text
+            kept.threads[index].lines[line].edited = time
         } else if words.kind == .rsvp {
             guard kept.threads[index].lines[line].kind == .event else { return }
             kept.threads[index].lines[line].rsvps = (kept.threads[index].lines[line].rsvps ?? [:]).merging([fid: words.text]) { $1 }
@@ -348,6 +380,10 @@ final class NetworkChats {
             kept.threads[index].lines[line].reactions = [:]
             kept.threads[index].lines[line].file = nil
             kept.threads[index].lines[line].rsvps = nil
+            kept.threads[index].lines[line].options = nil
+            kept.threads[index].lines[line].votes = nil
+            kept.threads[index].lines[line].edited = nil
+            if kept.threads[index].pin == words.target { kept.threads[index].pin = nil }
             if kept.threads[index].lines[line].kind == .event { ChatReminders.remove(kept.threads[index].lines[line].id) }
             kept.threads[index].lines[line].kind = nil
             sweepFiles()
@@ -529,10 +565,64 @@ final class NetworkChats {
 
     // MARK: Sending
 
-    func say(_ text: String, in chat: String, reply: String? = nil) {
+    func say(_ text: String, in chat: String, reply: String? = nil, silent: Bool = false) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard ChatWords(text: text, target: reply).isSound else { return }
-        say(ChatLine(id: Self.newID(), fid: you, time: now(), text: text, reply: reply, state: .sending), in: chat)
+        say(ChatLine(id: Self.newID(), fid: you, time: now(), text: text, reply: reply, state: .sending, silent: silent ? true : nil), in: chat)
+    }
+
+    func send(poll question: String, options: [String], many: Bool, in chat: String) {
+        let trimmed = options.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let line = ChatLine(id: Self.newID(), fid: you, time: now(), text: question.trimmingCharacters(in: .whitespacesAndNewlines), state: .sending,
+                            kind: .poll, options: trimmed, many: many ? true : nil)
+        guard line.words.isSound else { return }
+        say(line, in: chat)
+    }
+
+    /// Picks a choice, or takes it back if it's yours already. In a poll for one, it replaces what you had.
+    func vote(_ option: Int, on poll: String, in chat: String) {
+        guard let line = thread(chat)?.lines.first(where: { $0.id == poll }) else { return }
+        let mine = Set(line.votes?[you] ?? [])
+        let picks = mine.contains(option) ? mine.subtracting([option]) : line.many == true ? mine.union([option]) : [option]
+        change(ChatWords(kind: .vote, target: poll, picks: picks.sorted()), in: chat)
+    }
+
+    func edit(_ line: String, to text: String, in chat: String) {
+        change(ChatWords(kind: .edit, text: text.trimmingCharacters(in: .whitespacesAndNewlines), target: line), in: chat)
+    }
+
+    func pin(_ line: String, _ on: Bool, in chat: String) { change(ChatWords(kind: .pin, text: on ? "on" : "off", target: line), in: chat) }
+
+    /// Says a line again in another chat, as yours: who said it first stays in the chat it came from. A file is
+    /// sealed afresh, so nobody can tell from the network that the two are one.
+    func forward(_ line: ChatLine, to chat: String) {
+        if let file = line.file, let kind = line.kind, let data = opened(file) {
+            attach(data, type: file.type, width: file.width, height: file.height, seconds: file.seconds, text: line.text, kind: kind, in: chat, reply: nil)
+        } else if line.kind == nil { say(line.text, in: chat) }
+    }
+
+    /// Keeps a chat at the top of your list, or stops.
+    func keepOnTop(_ chat: String, _ on: Bool) {
+        guard let index = kept.threads.firstIndex(where: { $0.id == chat }) else { return }
+        kept.threads[index].top = on ? true : nil
+        save()
+    }
+
+    func keepDraft(_ text: String, in chat: String) {
+        guard let index = kept.threads.firstIndex(where: { $0.id == chat }), kept.threads[index].draft ?? "" != text else { return }
+        kept.threads[index].draft = text.isEmpty ? nil : text
+        save()
+    }
+
+    /// Lines with every word of `text` in them, newest first. It looks only on this iPhone: nothing else could.
+    func search(_ text: String) -> [(thread: ChatThread, line: ChatLine)] {
+        let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !words.isEmpty else { return [] }
+        let found = kept.threads.flatMap { thread in
+            thread.lines.filter { line in !line.notice && !line.unsent && words.allSatisfy { (line.text + " " + (line.options ?? []).joined(separator: " ")).localizedStandardContains($0) } }
+                .map { (thread, $0) }
+        }
+        return Array(found.sorted { $0.1.time > $1.1.time }.prefix(100)).map { (thread: $0.0, line: $0.1) }
     }
 
     /// Shows a line of yours at once, with its chat's time limit, and sends it.
@@ -669,7 +759,8 @@ final class NetworkChats {
         let sealed = try await Task.detached {
             try ChatCrypto.seal(words, id: id, host: host, members: thread.members, fid: fid, signer: signer, devices: readers, now: time)
         }.value
-        let quiet = !words.kind.isLine, keep = words.kind.isLine ? words.ttl.flatMap { $0 > 0 ? $0 : nil } : nil
+        let silent = self.thread(chat)?.lines.first { $0.id == id }?.silent == true
+        let quiet = !words.kind.isLine || silent, keep = words.kind.isLine ? words.ttl.flatMap { $0 > 0 ? $0 : nil } : nil
         try await call { try await $0.sendChat(sealed, quiet: quiet, keep: keep) }
     }
 
