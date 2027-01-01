@@ -398,7 +398,7 @@ interface Surface {
 }
 
 /** The web app's own pages, besides a post's and an invite's links. One document answers them all. */
-const WEB_PAGE = /^\/(?:|(?:saved|search)(?:\/p\/0x[0-9a-fA-F]{40})?|activity(?:\/p\/0x[0-9a-fA-F]{40})?|members(?:\/\d{1,16})?|settings(?:\/(?:browsers|passkeys|profile|sign-out|leave))?)$/;
+const WEB_PAGE = /^\/(?:|(?:saved|search)(?:\/p\/0x[0-9a-fA-F]{40})?|activity(?:\/p\/0x[0-9a-fA-F]{40})?|members(?:\/\d{1,16})?|chats(?:\/0x[0-9a-fA-F]{64})?|settings(?:\/(?:browsers|passkeys|profile|sign-out|leave))?)$/;
 
 const surfaces: Surface[] = [
   { path: /^\/api\/v1(\/.*)?$/, limit: "none", database: true, handler: (c, r, m) => api(c, r, m[1] || "/") },

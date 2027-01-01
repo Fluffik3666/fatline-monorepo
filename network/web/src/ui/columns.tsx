@@ -48,7 +48,7 @@ const MAC = /Mac/i.test(navigator.userAgent);
  * click closes that, as before.
  */
 export function Rail() {
-  const { network, members, path } = useApp();
+  const { network, members, path, chatUnread } = useApp();
   const { main } = route(path);
   const you = network?.you;
   const count = main === "activity" ? 0 : freshLines().fresh.length;
@@ -74,12 +74,15 @@ export function Rail() {
       <Link class="nav" href="/activity" current={main === "activity"} onHere={toTop} label={count ? `Activity, ${count} new` : undefined}>
         <span class="glyph"><Icon name="tray" /></span><span class="grow">Activity</span>{count ? <span class="count" aria-hidden="true">{count > 99 ? "99+" : count}</span> : null}
       </Link>
+      {network?.chats ? <Link class="nav" href="/chats" current={main === "chats"} onHere={toTop} label={chatUnread ? `Chats, ${chatUnread} unread` : undefined}>
+        <span class="glyph"><Icon name="bubble" /></span><span class="grow">Chats</span>{chatUnread ? <span class="count" aria-hidden="true">{chatUnread > 99 ? "99+" : chatUnread}</span> : null}
+      </Link> : null}
       <Link class="nav" href="/saved" current={main === "saved"} onHere={toTop}><span class="glyph"><Icon name="bookmark" /></span>Saved</Link>
       <span class="rail-label">Network</span>
       <Link class="nav" href="/members" current={main === "members"} onHere={toTop}><span class="glyph"><Icon name="people" /></span><span class="grow">Members</span><span class="meta" aria-hidden="true">{members.length || ""}</span></Link>
       <Link class="nav" href="/settings" current={main === "settings"} onHere={toTop}><span class="glyph"><Icon name="sliders" /></span>Settings</Link>
       <span class="grow" />
-      <p class="rail-note">Whoever runs this network can read its posts. Chats in the iPhone app are end-to-end encrypted.</p>
+      <p class="rail-note">Whoever runs this network can read its posts. Chats are end-to-end encrypted.</p>
     </nav>
   );
 }

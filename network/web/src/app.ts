@@ -89,6 +89,9 @@ export interface State {
   passkeys: Passkey[] | null;
   /** The network requires the Fatline passkey and this member has none: Set Up is all that shows (`SetUpRequired`). */
   setUp: boolean;
+  /** Messages in chats not read yet, and a count that moves with every change to them, which draws them again. */
+  chatUnread: number;
+  chatMoves: number;
   /** The post whose Reply was just clicked: its pane's composer takes the cursor once it shows. */
   compose: string | null;
 }
@@ -99,7 +102,7 @@ export let state: State = {
   stories: null, story: null, storyError: "", phase: "loading", path: location.pathname, fid: 0, network: null, members: [], feed: null, activity: null, thread: null, keys: null,
   invite: null, offline: false, now: seconds(), viewer: null, voters: null, pending: [], saved: [], notice: "", seenAt: seconds(), link: null, left: "",
   passkeys: null, inviteState: "ready", inviteDead: null, done: null, welcomeBackUser: null, appSignIn: null,
-  signInProblem: "", passkeysStale: false, setUp: false, compose: null,
+  signInProblem: "", passkeysStale: false, setUp: false, compose: null, chatUnread: 0, chatMoves: 0,
 };
 
 const listeners = new Set<() => void>();
@@ -165,7 +168,8 @@ export const route = (path: string) => ({
   // Any code, even one a chat app mangled, so its page can say the invite doesn't work.
   invite: /^\/i\/([^/]{1,200})$/.exec(path)?.[1] ?? null,
   member: Number(/^\/members\/(\d{1,16})$/.exec(path)?.[1] ?? 0) || null,
-  main: path.startsWith("/saved") ? "saved" as const : path.startsWith("/search") ? "search" as const : path.startsWith("/activity") ? ("activity" as const) : path.startsWith("/members") ? ("members" as const) : path.startsWith("/settings") ? ("settings" as const) : ("home" as const),
+  main: path.startsWith("/saved") ? "saved" as const : path.startsWith("/search") ? "search" as const : path.startsWith("/activity") ? ("activity" as const) : path.startsWith("/members") ? ("members" as const) : path.startsWith("/settings") ? ("settings" as const) : path.startsWith("/chats") ? ("chats" as const) : ("home" as const),
+  chat: /^\/chats\/(0x[0-9a-fA-F]{64})$/.exec(path)?.[1]?.toLowerCase() ?? null,
   browsers: path === "/settings/browsers",
   passkeys: path === "/settings/passkeys",
   profile: path === "/settings/profile",
@@ -179,7 +183,7 @@ export const route = (path: string) => ({
 export const postHref = (hash: string) => `${["activity", "saved", "search"].includes(route(state.path).main) ? tabHref() : ""}/p/${hash}`;
 
 /** Where closing what's open on the right goes: back to the tab alone. */
-export const tabHref = () => ({ home: "/", saved: "/saved", search: "/search", activity: "/activity", members: "/members", settings: "/settings" })[route(state.path).main];
+export const tabHref = () => ({ home: "/", saved: "/saved", search: "/search", activity: "/activity", members: "/members", settings: "/settings", chats: "/chats" })[route(state.path).main];
 
 export function navigate(path: string) {
   if (path !== state.path) history.pushState(null, "", path);
@@ -363,6 +367,8 @@ async function forget() {
   await store.clear();
   await forgetPictures();
   identity = undefined;
+  chats = undefined;
+  set({ chatUnread: 0 });
   toLink = undefined;
   setUpLater = 0;
   pqMovedKey = "";
@@ -1677,3 +1683,34 @@ export async function writeStory(action: StoryAction) {
     await readStories();
   }
 }
+
+// MARK: Chats
+
+/** Loaded once someone's in, apart from the first view: its sealing is a good part of the app's size. */
+let chats: import("./lib/chats.ts").Chats | undefined;
+let chatsComing: Promise<import("./lib/chats.ts").Chats | null> | undefined;
+export const myChats = () => chats;
+
+export function readyChats(): Promise<import("./lib/chats.ts").Chats | null> {
+  const me = identity;
+  if (!me || state.phase !== "in" || !state.network?.chats) return Promise.resolve(null);
+  if (chats?.isFor(me)) return Promise.resolve(chats);
+  chatsComing ??= import("./lib/chats.ts").then(async ({ Chats }) => {
+    const made = new Chats({ api, store, identity: me, onChange: () => { if (chats === made) set({ chatUnread: made.unread, chatMoves: state.chatMoves + 1 }); } });
+    await made.load();
+    chats = made;
+    return made;
+  }).catch(() => null).finally(() => (chatsComing = undefined));
+  return chatsComing;
+}
+
+/** Read every 4 seconds with Chats open and every 30 otherwise, while the page shows. */
+let chatsReadAt = 0;
+export async function readChats(now = false) {
+  if (state.phase !== "in" || state.offline || document.visibilityState !== "visible") return;
+  const every = route(state.path).main === "chats" ? 4_000 : 30_000;
+  if (!now && Date.now() - chatsReadAt < every) return;
+  chatsReadAt = Date.now();
+  await (await readyChats())?.sync();
+}
+if (typeof document !== "undefined") setInterval(() => void readChats(), 2_000);

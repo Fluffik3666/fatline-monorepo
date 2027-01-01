@@ -13,7 +13,7 @@ This guide follows `deploy.sh` (which runs `client/deploy.ts`), `wrangler.jsonc`
 - **Keep keys out of chat, files, and the repository.** `deploy.sh` asks for none. If it needs `CLOUDFLARE_API_TOKEN`, the user sets that themselves.
 - **Ask before anything that could cost money:** adding R2 to the account, a paid Workers plan, or a domain.
 - **Ask before replacing or deleting anything** already on the account. `deploy.sh` won't take over a Worker, database, or bucket with the same name unless it's given `--reuse`.
-- **Tell the user what running it means:** whoever runs the server can read every post, picture, story and Lobby line. Only [chats](../docs/NETWORK.md#chats), which are in the iPhone app, are end-to-end encrypted.
+- **Tell the user what running it means:** whoever runs the server can read every post, picture, story and Lobby line. Only [chats](../docs/NETWORK.md#chats) are end-to-end encrypted.
 
 ## Ask the user first
 

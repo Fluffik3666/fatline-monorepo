@@ -19,6 +19,7 @@
     "../test/web-lib.test.ts",
     "../test/web-accounts.test.ts",
     "../test/web-fatline.test.ts",
-    "../test/web-pq.test.ts"
+    "../test/web-pq.test.ts",
+    "../test/web-chats.test.ts"
   ]
 }
