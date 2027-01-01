@@ -666,7 +666,7 @@ private struct FirstPostTip: View {
         HStack(alignment: .top, spacing: FatlineStyle.toastGlyphGap) {
             Image(systemName: "lock")
                 .font(FatlineStyle.markGlyph)
-                .foregroundStyle(FatlineStyle.action)
+                .foregroundStyle(FatlineStyle.accentText)
                 .frame(width: FatlineStyle.toastGlyph, height: FatlineStyle.toastGlyph)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: FatlineStyle.castGap) {

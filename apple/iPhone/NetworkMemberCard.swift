@@ -221,7 +221,7 @@ struct NetworkMemberCard: View {
                         .font(FatlineStyle.metaStrong)
                         .padding(.horizontal, FatlineStyle.gutter)
                         .frame(minWidth: FatlineStyle.profilePictureSize, minHeight: FatlineStyle.compactButtonHeight)
-                        .background(FatlineStyle.quiet, in: .capsule)
+                        .background(FatlineStyle.quiet, in: .rect(cornerRadius: FatlineStyle.cardRadius, style: .continuous))
                         .frame(minHeight: FatlineStyle.buttonHitHeight)
                         .contentShape(.rect)
                 } else {

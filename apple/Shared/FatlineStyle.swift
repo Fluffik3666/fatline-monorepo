@@ -6,20 +6,27 @@ extension Color {
 }
 
 enum FatlineStyle {
-    static let paper = adaptive(light: 0xFDFBF7, dark: 0x121B16)
-    static let ink = adaptive(light: 0x0A2F1D, dark: 0xF0F1E9)
-    static let secondary = adaptive(light: 0x54635A, dark: 0xAAB8AF)
-    /// Reply and Like and their counts: a step quieter than `secondary`, as X's row is (the web's
-    /// --tertiary). 4.6:1 on paper, 5.1:1 on dark paper.
-    static let tertiary = adaptive(light: 0x68776E, dark: 0x808E85)
-    static let action = adaptive(light: 0x0A2F1D, dark: 0xC0D8C7)
-    static let actionInk = adaptive(light: 0xFDFBF7, dark: 0x0A2F1D)
-    /// An @mention in a post: a green of its own, so it stands apart from the text in light mode too, where
-    /// `action` is ink. 5.1:1 on paper, 10:1 on dark paper.
-    static let mention = adaptive(light: 0x1F7A4D, dark: 0x8FD3A8)
-    static let quiet = adaptive(light: 0xECEFE8, dark: 0x25342B)
-    static let line = adaptive(light: 0xDFE4DC, dark: 0x3A493F)
-    static let outline = adaptive(light: 0xC5CEC6, dark: 0x506256)
+    // Linear's palette: a near-black and a white paper, cool gray ink, and one indigo. Indigo is for primary
+    // actions, selection and unread only; the web app uses the same values.
+    static let paper = adaptive(light: 0xFFFFFF, dark: 0x08090A)
+    static let ink = adaptive(light: 0x1B1C1E, dark: 0xF7F8F8)
+    static let secondary = adaptive(light: 0x5E6068, dark: 0x9CA0A8)
+    /// Reply and Like and their counts: a step quieter than `secondary`. Dark 5.0:1 on paper and 4.6:1 on
+    /// `quiet`; light 5.0:1 on paper and 4.6:1 on `quiet` (the spec's #6F717A was 4.46:1 on `quiet`, so it is
+    /// nudged to #6D6F78).
+    static let tertiary = adaptive(light: 0x6D6F78, dark: 0x7C8088)
+    /// Fills: the primary button, a selected tab, a story ring, an unread dot. White on it is 4.7:1. As text it
+    /// is 4.2:1 on dark paper, so text uses `accentText`.
+    static let action = adaptive(light: 0x5E6AD2, dark: 0x5E6AD2)
+    static let actionInk = adaptive(light: 0xFFFFFF, dark: 0xFFFFFF)
+    /// An @mention in a post: indigo as text. 6.3:1 on paper in light, 7.3:1 in dark.
+    static let mention = adaptive(light: 0x4B56B8, dark: 0x8C96F0)
+    /// Indigo where it is words, such as a link, Show more or a reply count: `mention`'s values, so it keeps
+    /// 4.5:1 on paper and on `quiet` in both appearances, where `action` does not.
+    static let accentText = mention
+    static let quiet = adaptive(light: 0xF4F5F8, dark: 0x141516)
+    static let line = adaptive(light: 0xE9E8EA, dark: 0x1F2023)
+    static let outline = adaptive(light: 0xD4D5D9, dark: 0x2E2F34)
     static let danger = Color(uiColor: .systemRed)
 
     /// A hairline just inside every avatar, so a white picture doesn't melt into the paper.
@@ -29,7 +36,7 @@ enum FatlineStyle {
     /// Feedback's speech bubble, as a share of its circle: about 18 pt wide in a 40 pt face, which SF
     /// Symbols' text.bubble matches at 0.42 of the face.
     static let feedbackGlyphShare: CGFloat = 0.42
-    /// A generated picture's letter (`GeneratedPicture`): paper's light color, on its gradient in light and dark alike.
+    /// A generated picture's letter (`GeneratedPicture`): a warm white that the server's test vectors pin, on its gradient in light and dark alike.
     static let pictureInk = Color(.sRGB, red: 253 / 255, green: 251 / 255, blue: 247 / 255)
 
     enum Weight: String {
@@ -60,7 +67,7 @@ enum FatlineStyle {
     /// The same in every row, so the text column stays one keyline: 68, where X's is 65.
     static let avatarGap: CGFloat = 8
     static let avatarTopInset: CGFloat = 4 // Puts the avatar's top just above the username's letters.
-    static let rowPadding: CGFloat = 12
+    static let rowPadding: CGFloat = 10
     /// Above a post's name in a feed or under a post: 8, so the avatar's top sits 12 under the rule above, as
     /// on X. An opened post keeps `rowPadding`.
     static let postTop: CGFloat = 8
@@ -98,7 +105,7 @@ enum FatlineStyle {
     /// The screen's corners while it slides beside the drawer: the iPhone 17 Pro's display.
     static let drawerScreenCorner: CGFloat = 55 // layout-ok: the display's own corner, drawn on the sliding screen
     /// A drawer row: a network, or one of More's. Plain text.
-    static let drawerRowHeight: CGFloat = 48
+    static let drawerRowHeight: CGFloat = 44
     /// The network's mark heading the drawer, beside its name in `screenTitle`.
     static let drawerMark: CGFloat = 32
     /// The drawer's leading column, as wide as its mark: the mark, Saved's glyph and the members' pictures
@@ -133,8 +140,8 @@ enum FatlineStyle {
     // and every glyph centers on the picture column's middle, 38.
     /// A section's name over its rows (Recent, Suggested, a result count): 8 above, on a 24 line.
     static let searchHeaderHeight: CGFloat = 24
-    /// Suggested's card: the system's inset grouped list, its corner and row.
-    static let searchCardRadius: CGFloat = 26 // layout-ok: the system's inset grouped corner, as Notes' Suggested
+    /// Suggested's card: an inset grouped list, its corner and row.
+    static let searchCardRadius: CGFloat = 10 // layout-ok: a card's corner, a step over `cardRadius` as it holds rows
     static let searchCardRow: CGFloat = 52 // layout-ok: the system's inset grouped row, as Notes' Suggested
     /// A glyph's box in the card, and the room either side that puts it on 38 and the words on the text column.
     static let searchCardGlyph: CGFloat = 20
@@ -184,9 +191,9 @@ enum FatlineStyle {
     /// A picture read faster than this came from this iPhone's own cache, so it shows at once too.
     static let pictureQuick = Duration.milliseconds(60)
     /// Link cards, pictures in posts, and the quoted post in Activity.
-    static let cardRadius: CGFloat = 12
-    // Network marks: a rounded square with the network's first letter. 12 at 40 points.
-    static let markRadiusRatio: CGFloat = 0.3
+    static let cardRadius: CGFloat = 8
+    // Network marks: a rounded square with the network's first letter. 9 at 40 points, as Linear's workspace icons.
+    static let markRadiusRatio: CGFloat = 0.22
     /// A Reply or Like count from its icon, as X's.
     static let actionIconGap: CGFloat = 4
     /// The bar along the bottom of a sheet, such as the composer's.
@@ -207,7 +214,7 @@ enum FatlineStyle {
     /// Post pills are at least this wide, so Posting… doesn't move them.
     static let postPillWidth: CGFloat = 72
     /// Rows in Settings and lists like Members: a 44-point target with room above and below.
-    static let listRowHeight: CGFloat = 56
+    static let listRowHeight: CGFloat = 52
     /// The picture on Your profile.
     static let profilePictureSize: CGFloat = 64
     /// Two or more pictures in a post: one row this tall, which swipes sideways from the text column
@@ -224,9 +231,9 @@ enum FatlineStyle {
     /// Activity, as on X: the people's pictures, overlapping a little, and your post's picture at the
     /// trailing edge.
     static let activityAvatarSize: CGFloat = 32
-    /// The Lobby's bubbles: 18 round, the corner by the face 4 on a run's last bubble, and at least 48 kept
+    /// The Lobby's bubbles: 12 round, the corner by the face 4 on a run's last bubble, and at least 48 kept
     /// clear on the far side.
-    static let lobbyBubbleRadius: CGFloat = 18
+    static let lobbyBubbleRadius: CGFloat = 12
     static let lobbyBubbleTail: CGFloat = 4
     static let lobbyBubbleInset: CGFloat = 48
     /// The Lobby's field, at iMessage's sizes as measured from it: Send's 38 by 28 capsule with 6 all round,
@@ -314,14 +321,14 @@ enum FatlineStyle {
     static let storyRing: CGFloat = 2
     static let storyRingGap: CGFloat = 2
     static let storyFace = profilePictureSize - 2 * (storyRing + storyRingGap)
-    /// A text story's one green, with paper text, whatever the app's appearance. A caption sits on the darker
-    /// green over a picture.
-    static let storyPaper = Color(platform: rgb(0x17462F))
-    static let storyText = Color(platform: rgb(0xFDFBF7))
-    static let storyCaption = Color(platform: rgb(0x0A2F1D)).opacity(0.72)
+    /// A text story's one indigo, with paper text, whatever the app's appearance. A caption sits on near-black
+    /// over a picture.
+    static let storyPaper = Color(platform: rgb(0x2B3070))
+    static let storyText = Color(platform: rgb(0xF7F8F8))
+    static let storyCaption = Color(platform: rgb(0x08090A)).opacity(0.72)
 
     /// A story you liked, and a liker in Seen by: pink, so it stands out on the viewer's dark glass, where
-    /// the app's green disappears.
+    /// the app's indigo disappears.
     static let storyLiked = Color(platform: .systemPink)
     /// A viewer's progress bars, one per story: their height and the gap between them.
     static let storyBar: CGFloat = 2
@@ -353,7 +360,7 @@ enum FatlineStyle {
     static let textColumn = gutter + avatarSize + avatarGap
     /// A toast, and the composer's first-post tip, which shares its look: the corner, the room inside,
     /// and the glyph, whose gap puts the text on the text column when the card sits on the gutter.
-    static let toastRadius: CGFloat = 14
+    static let toastRadius: CGFloat = 8
     static let toastPadding: CGFloat = 12
     static let toastGlyph: CGFloat = 20
     static let toastGlyphGap = textColumn - gutter - toastPadding - toastGlyph
@@ -371,7 +378,7 @@ enum FatlineStyle {
     /// Above a label that starts another group on the same screen, such as Your networks.
     static let sectionGap: CGFloat = 24
     static let fieldInset: CGFloat = 14
-    static let fieldRadius: CGFloat = 18
+    static let fieldRadius: CGFloat = 8
     static let markLetterRatio: CGFloat = 0.55
     /// The unread dot on a mark or the Activity button, with a paper ring so it reads on anything.
     static let unreadDot: CGFloat = 7
@@ -414,7 +421,7 @@ enum FatlineStyle {
     /// `ink` at one alpha in light and another in dark.
     private static func adaptiveInk(light: CGFloat, dark: CGFloat) -> Color {
         Color(uiColor: UIColor {
-            $0.userInterfaceStyle == .dark ? rgb(0xF0F1E9).withAlphaComponent(dark) : rgb(0x0A2F1D).withAlphaComponent(light)
+            $0.userInterfaceStyle == .dark ? rgb(0xF7F8F8).withAlphaComponent(dark) : rgb(0x1B1C1E).withAlphaComponent(light)
         })
     }
 
@@ -441,7 +448,7 @@ struct FatlineDivider: View {
 
 extension View {
     func fatlineTitle(_ text: String) -> some View {
-        // Small and centered in the system font, as in Messages, in the app's green. The system's title
+        // Small and centered in the system font, as in Messages, in the ink. The system's title
         // can't take a color without changing the bar's appearance, so the bar's middle holds our own,
         // and `navigationTitle` stays for the back button and VoiceOver.
         navigationTitle(text)
@@ -519,8 +526,8 @@ struct FatlineOutlineButton: ButtonStyle {
             .lineLimit(1)
             .padding(.horizontal, fills ? 8 : 14)
             .frame(maxWidth: fills ? .infinity : nil, minHeight: height)
-            .overlay { Capsule().strokeBorder(FatlineStyle.outline, lineWidth: 1) }
-            .contentShape(.capsule)
+            .overlay { RoundedRectangle(cornerRadius: FatlineStyle.cardRadius, style: .continuous).strokeBorder(FatlineStyle.outline, lineWidth: 1) }
+            .contentShape(.rect(cornerRadius: FatlineStyle.cardRadius, style: .continuous))
             .opacity(configuration.isPressed ? 0.78 : 1)
     }
 }
@@ -547,7 +554,7 @@ struct FatlinePrimaryButton: ButtonStyle {
             .foregroundStyle(filled ? FatlineStyle.actionInk : FatlineStyle.secondary)
             .padding(.horizontal, compact ? 16 : 23)
             .frame(minWidth: minWidth, minHeight: compact ? compactHeight : regularHeight)
-            .background(filled ? FatlineStyle.action : FatlineStyle.quiet, in: .capsule)
+            .background(filled ? FatlineStyle.action : FatlineStyle.quiet, in: .rect(cornerRadius: FatlineStyle.cardRadius, style: .continuous))
             .opacity(configuration.isPressed ? 0.78 : 1)
             .frame(minHeight: FatlineStyle.buttonHitHeight)
             .contentShape(.rect)

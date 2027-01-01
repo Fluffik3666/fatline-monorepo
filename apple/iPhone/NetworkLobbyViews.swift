@@ -281,7 +281,7 @@ struct NetworkLobbyView: View {
         .foregroundStyle(FatlineStyle.secondary)
         .padding(.horizontal, FatlineStyle.groupGap)
         .padding(.vertical, FatlineStyle.castGap)
-        .background(FatlineStyle.quiet, in: .capsule)
+        .background(FatlineStyle.quiet, in: .rect(cornerRadius: FatlineStyle.cardRadius, style: .continuous))
     }
 
     /// Answers `line`: it shows over the field, which takes the keyboard.
@@ -482,7 +482,7 @@ private struct LobbyEntry: View {
                         .font(FatlineStyle.bodyStrong)
                         .foregroundStyle(FatlineStyle.actionInk)
                         .frame(width: FatlineStyle.lobbySendWidth, height: FatlineStyle.lobbySendHeight)
-                        .background(FatlineStyle.action, in: .capsule)
+                        .background(FatlineStyle.action, in: .rect(cornerRadius: FatlineStyle.cardRadius, style: .continuous))
                         .opacity(canSend ? 1 : 0.4)
                         .contentShape(.rect.inset(by: -FatlineStyle.lobbyFieldInset))
                 }
