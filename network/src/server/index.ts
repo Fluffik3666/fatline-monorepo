@@ -32,6 +32,7 @@ import { appSiteAssociation, backPage, browserPage, computerPage, openPage } fro
 import { tooOld, turnedAway, turnedAwayAnswer, updateRequired } from "./appversion.ts";
 import { onPhone, phonePage, webFile, webInvitePage, webPage, webWorker } from "./web.ts";
 import { insecure, secured } from "./transport.ts";
+import { withStorageLimit } from "./storage.ts";
 import { addressBlock } from "./hosts.ts";
 import { countDaily, countRead, DAILY, enforceDaily, FREE_READ } from "./daily.ts";
 import type { DailyKind } from "./daily.ts";
@@ -321,12 +322,14 @@ function contextFor(env: Env, host: string, now: number, waitUntil: (work: Promi
 }
 
 export default {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, bare: Env, ctx: ExecutionContext): Promise<Response> {
+    const env = withStorageLimit(bare);
     const started = Date.now();
     return insecure(request) ?? secured(request, await measured(request, env, ctx), Date.now() - started);
   },
 
-  async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+  async scheduled(controller: ScheduledController, bare: Env, ctx: ExecutionContext): Promise<void> {
+    const env = withStorageLimit(bare);
     await ensureSchema(env.DB);
     const host = env.NETWORK_HOST?.trim().toLowerCase() || "";
     const context = contextFor(env, host, Math.floor(controller.scheduledTime / 1000), (work) => ctx.waitUntil(work));

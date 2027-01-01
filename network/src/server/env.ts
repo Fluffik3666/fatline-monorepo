@@ -28,6 +28,12 @@ export interface Env {
   READS?: RateLimit;
   /** Uploaded images and the sizes made from them. */
   MEDIA?: R2Bucket;
+  /**
+   * The most the bucket may hold, in GB (a billion bytes), such as "10" for R2's free allowance: an upload
+   * that would pass it is refused (storage.ts). Nothing, or anything else, is no limit. Count from an empty
+   * bucket: what was there before the limit was set isn't counted.
+   */
+  STORAGE_LIMIT_GB?: string;
   /** Cloudflare's Images binding, which makes the smaller sizes. Without it, each size is the original. */
   IMAGES?: ImagesBinding;
   LOOP_ENCODER?: MediaBinding;

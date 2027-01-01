@@ -53,6 +53,7 @@ const PROBLEMS = {
   "not-linked": [404, "No device has approved this browser yet."],
   "no-own-key": [404, "That isn't one of your keys here."],
   "name-too-long": [400, "A name is at most 120 characters."],
+  "storage-full": [507, "This network's storage is full. Ask whoever runs it to make room."],
   "no-storage": [400, "This network has nowhere to keep pictures."],
   "no-picture": [400, "Choose a picture first."],
   "picture-too-large": [400, "That picture is over 2 MB."],
