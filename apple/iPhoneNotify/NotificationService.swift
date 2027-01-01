@@ -33,15 +33,19 @@ final class NotificationService: UNNotificationServiceExtension {
         guard counts || delivery.person != nil else { return pending.show(face: nil) }
         let person = delivery.person
         let picture = delivery.picture
-        loading = Task {
-            async let waiting = counts ? Self.waiting() : nil
-            async let face = PushMedia.bytes(person?.face)
-            async let file = PushMedia.file(picture)
-            // This one and the replies and mentions already waiting (PushBadge).
-            if let waiting = await waiting { pending.badge(waiting + 1) }
-            if let file = await file { pending.attach(file) }
-            pending.show(face: await face)
-        }
+        loading = Task { await NotificationService.load(pending, counts: counts, face: person?.face, picture: picture) }
+    }
+
+    /// Fills in what takes a download or a count, then shows the note. Apart from the `Task` above because
+    /// Xcode 26's compiler can't check a closure that captures `Self`.
+    private static func load(_ pending: PendingNote, counts: Bool, face: URL?, picture: URL?) async {
+        async let waiting = counts ? Self.waiting() : nil
+        async let face = PushMedia.bytes(face)
+        async let file = PushMedia.file(picture)
+        // This one and the replies and mentions already waiting (PushBadge).
+        if let waiting = await waiting { pending.badge(waiting + 1) }
+        if let file = await file { pending.attach(file) }
+        pending.show(face: await face)
     }
 
     /// The replies and mentions in Notification Center now.
