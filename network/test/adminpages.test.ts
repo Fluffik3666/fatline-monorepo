@@ -144,9 +144,9 @@ describe("admin pages", () => {
   test("changing settings", async () => {
     assert.equal((await submit("/admin/settings", { csrf, name: "The Cabin", retention: "forever" })).status, 303);
     assert.equal((await as(alice).settings()).name, "The Cabin");
-    const refused = await submit("/admin/settings", { csrf, name: "x".repeat(65), retention: "forever" });
+    const refused = await submit("/admin/settings", { csrf, name: "x".repeat(121), retention: "forever" });
     assert.equal(refused.headers.get("location"), "/admin/settings?error=name-too-long");
-    assert.match((await page("/admin/settings?error=name-too-long")).html, /role="alert"><span>A name is at most 64 characters\./);
+    assert.match((await page("/admin/settings?error=name-too-long")).html, /role="alert"><span>A name is at most 120 characters\./);
   });
 
   test("invite links: one tap for one person or a group, listed while they work", async () => {

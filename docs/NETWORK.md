@@ -369,7 +369,7 @@ Names, labels, links, bios, notes and previews can't have control characters, an
 | Display name | 32 | No |
 | Bio | 160 | Yes |
 | A report's note | 280, and 1,024 bytes | Yes |
-| The network's name | 64 | No |
+| The network's name | 120 | No |
 | An invite's note | 40 | No |
 | A key's `label` or `name`, a passkey's `label` | 64 | No |
 | A preview's `title` | 300 | No |
@@ -418,7 +418,7 @@ The admin is whoever opened an account with the network's one-time admin code ([
 
 | Setting | Values | Until set |
 | --- | --- | --- |
-| `name` | Up to 64 characters | The host |
+| `name` | Up to 120 characters | The host |
 | `retention` | `"14 days"`, `"30 days"`, `"forever"` | `"forever"` |
 | `feedback` | `true`, `false` | `false` |
 | `screenshots` | `"allowed"`, `"names"`, `"posts"` | `"allowed"` |

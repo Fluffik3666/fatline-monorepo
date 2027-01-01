@@ -40,8 +40,8 @@ describe("text by kind", () => {
   });
 
   test("a network name over its length has the code the admin pages show", () => {
-    fails(() => textField("a".repeat(65), "name", TEXT.networkName), "name-too-long");
-    assert.equal(problemMessage("name-too-long"), "A name is at most 64 characters.");
+    fails(() => textField("a".repeat(121), "name", TEXT.networkName), "name-too-long");
+    assert.equal(problemMessage("name-too-long"), "A name is at most 120 characters.");
   });
 
   test("choices and switches", () => {
