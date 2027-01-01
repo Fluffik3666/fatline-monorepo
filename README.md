@@ -25,7 +25,7 @@ Each network serves its own web app, for computers. There's also an iPhone app, 
 - **A new phone or browser:** your passkey lets it in, or a device that's signed in approves it. Lost everything? The admin sends a welcome-back link, good once.
 - **Posts** have replies, likes, mentions, quotes, pictures and stories. They stay on the network, and each network says how long it keeps them.
 - **Pictures:** upload your own, or keep the one made from your username.
-- **Chats,** on iPhone, between two people or up to 16, with replies, reactions and unsend. They're end-to-end encrypted: whoever runs the network can see who wrote to whom and when, and never what ([Chats](docs/NETWORK.md#chats)).
+- **Chats,** on iPhone and the web, between two people or up to 16, with photos, polls, events, replies, reactions, edits and disappearing messages. They're end-to-end encrypted: whoever runs the network can see who wrote to whom and when, and never what ([Chats](docs/NETWORK.md#chats)).
 - **Notifications,** on iPhone: new posts, replies, mentions, and for the admin, reports. Each note is sealed for one device with a key that device made, and passes to Apple through a relay run by whoever built the app, which can't read it; the iPhone writes the words. The [Notifications section](docs/NETWORK.md#notifications) of the spec has the details.
 
 [docs/NETWORK.md](docs/NETWORK.md) is the spec, written so anyone can build a client or a server against it, and [`network`](network) is a server that follows it. To set up your own, give a coding agent [this guide](network/SETUP.md).

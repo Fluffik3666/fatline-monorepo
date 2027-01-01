@@ -78,6 +78,18 @@ export class Api {
     return { status: response.status, data: data as T, etag: response.headers.get("etag") };
   }
 
+  /** A GET whose answer is bytes, such as a chat's sealed file. Never kept here. */
+  async bytes(path: string): Promise<Uint8Array> {
+    let response: Response;
+    try {
+      response = await this.send(path, { method: "GET", cache: "no-store", headers: this.token ? { authorization: `Bearer ${this.token}` } : {} });
+      if (response.ok) return new Uint8Array(await response.arrayBuffer());
+    } catch {
+      throw new Offline();
+    }
+    throw new ApiError(response.status, await response.json().catch(() => null));
+  }
+
   /** Signing out: ends the session here, and an answer still on its way isn't kept when it lands. */
   forget() {
     this.token = undefined;

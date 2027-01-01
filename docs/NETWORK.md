@@ -789,13 +789,13 @@ An app must send `lobby-24h` in `Fatline-Features` to get lines that last 24 hou
 
 ## Chats
 
-End-to-end encrypted conversations between 2 and 16 members. Only their devices can open a message. A network that takes them says `"chats": true` in `GET /network`. They're only in the iPhone app: a browser runs whatever code the network's server sends it, so encryption there would be that server's word.
+End-to-end encrypted conversations between 2 and 16 members. Only their devices can open a message. A network that takes them says `"chats": true` in `GET /network`. The iPhone app and the web app both have them. In a browser there's one more thing to trust: the network's server sends the page itself each time, so a dishonest one could send a page that reads what it opens. An installed app doesn't have that catch.
 
 **What the network sees:** who is in each chat, who sends to it and when, which devices a message is for, its size to the nearest 256 bytes, and whether its sender marked it `quiet`. Never the words, which message is answered, or which emoji.
 
 | Route | |
 | --- | --- |
-| `PUT /chats/key` | `{ "chat", "issued", "signature" }`: the public key this device's messages are sealed for from now on. `403` for a browser a phone signed in |
+| `PUT /chats/key` | `{ "chat", "issued", "signature" }`: the public key this device's messages are sealed for from now on. |
 | `GET /chats/keys?fids=1,2` | `{ "members": [{ "fid", "username", "devices": [Device] }] }`, for up to 16 members. A Device is `{ "key", "deviceKey", "approved", "approval", "chat", "issued", "signature" }`: its network key, how that was [approved](#network-key-approval), and its chat key |
 | `POST /chats/messages` | `{ "members", "id", "time", "secret", "body", "signature", "wraps", "quiet"?, "keep"? }`. `keep` is how many seconds the network holds it, from 60 to its 30 days. Answers `201 { "seq" }`. The same `id` from the same key again is kept once |
 | `GET /chats/messages?after=` | `{ "messages": [Message], "more" }`: up to 50 sealed for the device asking, after `seq`, oldest first, without people you muted. Each has `seq`, `chat`, `members`, `id`, `fid`, `key`, `time`, `secret`, `body`, `signature`, `sender` (`deviceKey`, `approved`, `approval`), and `wrap`, this device's alone |
@@ -834,7 +834,7 @@ An app makes a new one every 7 days and deletes each 38 days after making it, on
 
 ### A message
 
-1. The words are JSON, `{ "v": 1, "kind", "text", "target"? }`. `kind` is `text`, `reaction` (one emoji, or empty to take it back) or `unsend`, and `target` the `id` of the message it's about. They're padded with `0x80` and zeros to a multiple of 256 bytes.
+1. The words are JSON, `{ "v": 1, "kind", "text", "target"? }`. `target` is the `id` of the message it's about or answers. A `kind` of `text`, `photo`, `voice`, `event` or `poll` is a message of its own; `reaction`, `rsvp`, `vote`, `edit`, `read` and `unsend` change one, and `group`, `timer` and `pin` the chat. Only its author's `edit` and `unsend` count. Their fields are in [chat-seal.ts](../network/src/protocol/chat-seal.ts). They're padded with `0x80` and zeros to a multiple of 256 bytes.
 2. `body` is AES-256-GCM under a 32-byte secret made for this message: the nonce, the ciphertext, the tag. Its associated data is `Fatline chat body`, `chat: <chat>` and `message: <id>` on three lines.
 3. The network key signs the text below. `secret` is the secret's SHA-256, so every device is held to one secret and reads the same words.
 4. `wraps` has the secret sealed for each device, by network key, with HPKE (RFC 9180, base mode): X-Wing, HKDF-SHA256, AES-256-GCM. `info` is `Fatline chat secret`, `for: <the device's network key>`, then the signed text. Each is the 1,120-byte encapsulation and 48 bytes.

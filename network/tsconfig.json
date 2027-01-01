@@ -30,6 +30,7 @@
     "test/web-accounts.test.ts",
     "test/web-fatline.test.ts",
     "test/web-pq.test.ts",
+    "test/web-chats.test.ts",
     "test/resize-failures.test.ts",
     "test/sizes-ahead.test.ts",
     "test/admin-url.test.ts",

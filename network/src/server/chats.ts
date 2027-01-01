@@ -41,8 +41,6 @@ function near(context: Context, time: number) {
 
 /** PUT /chats/key: the key this device's messages are sealed for from now on, signed by its network key. */
 export async function setKey(context: Context, viewer: Viewer, request: Request) {
-  // A browser a phone signed in runs this server's own code, which could read what it opened.
-  if (viewer.browser) throw new HttpError(403, "Chats are only in the iPhone app.");
   const body = await readJSON(request);
   const key = sealed(body.chat, "chat", CHAT_PUBLIC_KEY_BYTES);
   const issued = field.integer(body, "issued");
@@ -89,7 +87,6 @@ export async function keys(context: Context, request: Request) {
  * is the sender's word that nobody need be told, as for a reaction.
  */
 export async function send(context: Context, viewer: Viewer, request: Request) {
-  if (viewer.browser) throw new HttpError(403, "Chats are only in the iPhone app.");
   const body = await readJSON(request, MAX_REQUEST_BYTES);
   const given = body.members;
   if (!Array.isArray(given) || given.length < 2 || given.length > MAX_CHAT_MEMBERS || !given.every((fid) => Number.isSafeInteger(fid) && fid >= 1)) {
@@ -220,17 +217,12 @@ function bucket(context: Context): R2Bucket {
   return context.env.MEDIA;
 }
 
-function noBrowsers(viewer: Viewer) {
-  if (viewer.browser) throw new HttpError(403, "Chats are only in the iPhone app.");
-}
-
 const sealedResponse = (body: ReadableStream | null) => new Response(body, {
   headers: { "content-type": "application/octet-stream", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-disposition": "attachment" },
 });
 
 /** POST /chats/files?keep=: one sealed photo or voice message, kept as long as the message it goes with. */
 export async function putFile(context: Context, viewer: Viewer, request: Request) {
-  noBrowsers(viewer);
   const files = bucket(context);
   const text = new URL(request.url).searchParams.get("keep") ?? String(CHAT_SECONDS);
   const keep = /^\d{1,8}$/.test(text) ? Number(text) : 0;
@@ -262,7 +254,6 @@ export async function getFile(context: Context, id: string) {
 
 /** PUT /chats/backup: the viewer's chats, sealed with a key made from a code only they have. It replaces the last. */
 export async function putBackup(context: Context, viewer: Viewer, request: Request) {
-  noBrowsers(viewer);
   const files = bucket(context);
   await checkDaily(context, viewer.fid, "chatfiles", MAX_BACKUP_EVERY_DAY);
   const bytes = await readBytes(request, MAX_BACKUP_BYTES);
@@ -281,7 +272,6 @@ export async function putBackup(context: Context, viewer: Viewer, request: Reque
 
 /** GET /chats/backup: the viewer's own, or 404. */
 export async function getBackup(context: Context, viewer: Viewer) {
-  noBrowsers(viewer);
   const files = bucket(context);
   const row = await context.db.prepare("SELECT id FROM chat_backups WHERE fid = ?").bind(viewer.fid).first<{ id: string }>();
   const file = row && (await files.get(fileKey(row.id)));
@@ -291,7 +281,6 @@ export async function getBackup(context: Context, viewer: Viewer) {
 
 /** DELETE /chats/backup. */
 export async function deleteBackup(context: Context, viewer: Viewer) {
-  noBrowsers(viewer);
   await context.db.batch([
     context.db.prepare("INSERT INTO chat_files (id, fid, expires) SELECT id, fid, 0 FROM chat_backups WHERE fid = ?1").bind(viewer.fid),
     context.db.prepare("DELETE FROM chat_backups WHERE fid = ?1").bind(viewer.fid),
