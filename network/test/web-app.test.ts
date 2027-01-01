@@ -6,13 +6,13 @@ import { ADMIN_CODE, newPerson, TEST_PNG } from "../client/local.ts";
 import { alice, now, useCabin, useNetwork } from "./fixtures.ts";
 
 /**
- * The web app as the Worker serves it (docs/NETWORK.md, Browsers): its pages on a computer, a pointer
- * to the iPhone app on a phone, and its files. Against the
- * real Worker with the app as `npm run build:web` leaves it, which `npm test` runs first.
+ * The web app as the Worker serves it (docs/NETWORK.md, Browsers): its pages, on a computer and a
+ * phone alike, and its files. Against the real Worker with the app as `npm run build:web` leaves it, which `npm test` runs first.
  */
 
 const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1";
+const ANDROID = "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36";
 const HASH = "0x" + "ab".repeat(20);
 
 /** The app's content policy, spelled out here so a change to it is a change to this test. It opens no socket. */
@@ -29,21 +29,19 @@ before(() => {
   assert.ok(existsSync(fileURLToPath(new URL("../web/dist/index.html", import.meta.url))), "Build the web app first: npm run build:web");
 });
 
-test("only an opted-in network shows its name and picture before sign-in and serves the phone handoff", async () => {
+test("only an opted-in network shows its name and picture before sign-in", async () => {
   const plain = await (await get("/api/v1/")).json() as Record<string, unknown>;
   for (const field of ["name", "retention", "icon", "iconDark"]) assert.ok(!(field in plain));
   const named = await (await get("/api/v1/", MAC, namedSite.network)).json();
   assert.deepEqual(named, { ...plain, name: "Cabin" });
-  assert.doesNotMatch(await (await get("/", IPHONE, namedSite.network)).text(), /src="\/app\//);
   const info = await (await get("/api/v1/", IPHONE, publicSite.network)).json() as Record<string, unknown>;
   assert.equal(info.name, "Cabin");
   assert.equal(info.icon, null);
   assert.equal(info.iconDark, null);
   assert.ok(info.retention);
-  assert.match(await (await get("/", IPHONE, publicSite.network)).text(), /src="\/app\//);
 });
 
-describe("the web app, on a computer", () => {
+describe("the web app", () => {
   test("is one document at each of its addresses, which loads only its own files", async () => {
     for (const path of ["/", "/saved", "/search", `/saved/p/${HASH}`, `/search/p/${HASH}`, "/activity", `/activity/p/${HASH}`, "/members", "/members/1002", "/settings", "/settings/browsers", "/settings/passkeys", "/settings/profile", "/settings/sign-out", "/settings/leave", `/p/${HASH}`, "/i/some-code"]) {
       const response = await get(path);
@@ -84,26 +82,29 @@ describe("the web app, on a computer", () => {
 });
 
 describe("the web app's address, on a phone", () => {
-  test("points to the network's iPhone app, where it has one to offer", async () => {
-    const response = await get("/", IPHONE, namedSite.network);
-    assert.equal(response.status, 200);
-    assert.match(response.headers.get("content-security-policy") ?? "", /^default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-/);
-    const page = await response.text();
-    assert.ok(page.includes(`href="fatline://open?network=${encodeURIComponent(namedSite.network.host)}"`), page);
-    assert.ok(page.includes(`href="${APP}"`), page);
-    assert.ok(!page.includes("/app/"));
-    assert.match(await (await get(`/p/${HASH}`, IPHONE, namedSite.network)).text(), /Open in Fatline/);
+  test("is the same web app as on a computer, whether or not the network has an iPhone app", async () => {
+    for (const site of [fixture, namedSite]) {
+      for (const path of ["/", "/chats", "/settings", `/p/${HASH}`]) {
+        const computer = await get(path, MAC, site.network);
+        for (const agent of [IPHONE, ANDROID]) {
+          const response = await get(path, agent, site.network);
+          assert.equal(response.status, 200, path);
+          assert.equal(response.headers.get("content-security-policy"), webCSP, path);
+          assert.equal(await response.text(), await computer.clone().text(), path);
+        }
+      }
+    }
   });
 
-  test("says to use a computer where it has none, and never mentions an app", async () => {
-    for (const path of ["/", `/p/${HASH}`, "/b"]) {
-      const response = await get(path, IPHONE);
-      assert.equal(response.status, 200, path);
-      assert.equal(response.headers.get("content-security-policy"), "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'", path);
-      const page = await response.text();
-      assert.match(page, /computer's browser/, path);
-      assert.doesNotMatch(page, /fatline:\/\/|testflight|<script/, path);
-    }
+  test("can be kept on the Home Screen, under its address and not the network's name", async () => {
+    const response = await get("/manifest.webmanifest", ANDROID);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "application/manifest+json");
+    const text = await response.text();
+    const manifest = JSON.parse(text) as Record<string, unknown>;
+    assert.deepEqual([manifest.name, manifest.start_url, manifest.display], [fixture.network.host, "/", "standalone"]);
+    assert.doesNotMatch(text, /Cabin/);
+    assert.match(await (await get("/", IPHONE)).text(), /<link rel="manifest" href="\/manifest\.webmanifest">/);
   });
 
   test("has a service worker that changes with the app's address, so a kept page is fetched again", async () => {
@@ -121,8 +122,7 @@ describe("the web app's address, on a phone", () => {
     }
   });
 
-  test("serves the web join on invite links and /app-signin, and keeps post links as they were", async () => {
-    assert.match(await (await get(`/p/${HASH}`, IPHONE)).text(), /This post is in a private Fatline network/);
+  test("serves the web join on invite links and /app-signin", async () => {
     const invite = await get("/i/some-code", IPHONE);
     const mangled = await get("/i/some-code)%20");
     assert.equal(mangled.status, 200, "a mangled code gets the page, which says it doesn't work");

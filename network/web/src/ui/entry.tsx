@@ -1,10 +1,9 @@
 import { route } from "../app.ts";
 import { useApp } from "./bits.tsx";
-import { AppSignIn, PhonePage, DeadInvite, DonePage, FatlineJoin, InviteWait, JoinAccount, Left, NotApproved, SignedOut, SetUpRequired, SignIn, Waiting, WelcomeBackPasskey } from "./steps.tsx";
+import { AppSignIn, DeadInvite, DonePage, FatlineJoin, InviteWait, JoinAccount, Left, NotApproved, SignedOut, SetUpRequired, SignIn, Waiting, WelcomeBackPasskey } from "./steps.tsx";
 
-export default function Entry({ phoneHome }: { phoneHome: boolean }) {
+export default function Entry() {
   const { phase, path, inviteState, invite, setUp } = useApp();
-  if (phoneHome) return <PhonePage />;
   if (phase === "done") return <DonePage />;
   if (phase === "welcomeback") return <WelcomeBackPasskey />;
   if (phase === "appsignin") return <AppSignIn />;

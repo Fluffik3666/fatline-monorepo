@@ -5,14 +5,13 @@ import { boot, readyToWrite, route } from "./app.ts";
 import { useApp } from "./ui/bits.tsx";
 import { ActivityColumn, BrowsersPane, FeedColumn, LeavePane, MembersColumn, Notice, PasskeysPane, ProfilePane, Rail, SettingsColumn, SignOutPane, ThreadPane, Viewer } from "./ui/columns.tsx";
 
-const phoneHome = location.pathname === "/" && /Mobi|iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 const Entry = lazy(() => import("./ui/entry.tsx"));
 const ChatsColumn = lazy(() => import("./ui/chats.tsx").then((made) => ({ default: made.ChatsColumn })));
 const Library = lazy(() => import("./ui/library.tsx"));
 
 // Asked before anything is drawn: what this computer kept is on screen by the first frame, and the
 // network's answers replace it as they arrive.
-if (!phoneHome) void boot();
+void boot();
 const VotersModal = lazy(() => import("./ui/voters.tsx"));
 const MemberPane = lazy(() => import("./ui/member-pane.tsx"));
 const StoryPane = lazy(() => import("./ui/story-pane.tsx"));
@@ -20,8 +19,8 @@ const StoryPane = lazy(() => import("./ui/story-pane.tsx"));
 function App() {
   const { phase, path, story, voters, setUp } = useApp();
   useEffect(() => { if (phase === "in") readyToWrite(); }, [phase]);
-  if (!phoneHome && phase === "loading") return null;
-  if (phoneHome || phase !== "in" || setUp) return <Suspense fallback={null}><Entry phoneHome={phoneHome} /></Suspense>;
+  if (phase === "loading") return null;
+  if (phase !== "in" || setUp) return <Suspense fallback={null}><Entry /></Suspense>;
   const { main, post, member, browsers, passkeys, profile, signOut, leave } = route(path);
   return (
     <div class="app">
@@ -38,7 +37,22 @@ function App() {
 
 render(<App />, document.getElementById("app")!);
 
-// The service worker keeps the desktop web app itself (never phonePage or invite pages).
-if ("serviceWorker" in navigator && !/Mobi|iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
+// What shows above a phone's keyboard, as the app's height (app.css), so a chat's field sits on the keyboard. iOS
+// shrinks only this, and moves the page up behind it instead, which would take the chat's top off the screen.
+const view = window.visualViewport;
+if (view && matchMedia("(hover: none)").matches) {
+  const fit = () => {
+    // Zoomed in, the height is the zoom's, not the keyboard's.
+    if (view.scale > 1.01) return;
+    document.documentElement.style.setProperty("--shown", `${view.height}px`);
+    if (document.querySelector(".app") && scrollY > 0) scrollTo(0, 0);
+  };
+  view.addEventListener("resize", fit);
+  view.addEventListener("scroll", fit);
+  fit();
+}
+
+// The service worker keeps the web app itself (never invite pages).
+if ("serviceWorker" in navigator) {
   addEventListener("load", () => void navigator.serviceWorker.register("/sw.js").catch(() => {}));
 }

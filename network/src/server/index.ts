@@ -1,6 +1,6 @@
 import * as admin from "./admin.ts";
 import { adminLink, adminPages } from "./adminpages.ts";
-import { adminFidStatement, dailyReadsOn, fatlineAccountOn, formerHosts, hostFor, iphoneApp, oldPasskeysOff, pqRequiredOn, settleAdmin } from "./env.ts";
+import { adminFidStatement, dailyReadsOn, fatlineAccountOn, formerHosts, hostFor, oldPasskeysOff, pqRequiredOn, settleAdmin } from "./env.ts";
 import { movedAnswer } from "./moved.ts";
 import { openAccount, openAccountOptions } from "./accounts.ts";
 import * as fatlineAccount from "./fatline-account.ts";
@@ -28,9 +28,9 @@ import * as chats from "./chats.ts";
 import { fontResponse, inviteCard } from "./invite.ts";
 import { settings, settingValue } from "./store.ts";
 import { serveIcon } from "./icon.ts";
-import { appSiteAssociation, backPage, browserPage, computerPage, openPage } from "./links.ts";
+import { appSiteAssociation, backPage, browserPage } from "./links.ts";
 import { tooOld, turnedAway, turnedAwayAnswer, updateRequired } from "./appversion.ts";
-import { onPhone, phonePage, webFile, webInvitePage, webPage, webWorker } from "./web.ts";
+import { webFile, webInvitePage, webManifest, webPage, webWorker } from "./web.ts";
 import { insecure, secured } from "./transport.ts";
 import { withStorageLimit } from "./storage.ts";
 import { addressBlock } from "./hosts.ts";
@@ -402,12 +402,12 @@ const WEB_PAGE = /^\/(?:|(?:saved|search)(?:\/p\/0x[0-9a-fA-F]{40})?|activity(?:
 
 const surfaces: Surface[] = [
   { path: /^\/api\/v1(\/.*)?$/, limit: "none", database: true, handler: (c, r, m) => api(c, r, m[1] || "/") },
-  // The web app: the pages on a computer, a pointer to the
-  // iPhone app on a phone. Each reads nothing, and gives null anywhere else, which ends in a 404.
-  { path: WEB_PAGE, methods: ["GET", "HEAD"], limit: "none", database: false, handler: async (c, r) => (await webPage(c, r, c.env.PUBLIC_WELCOME === "on" && new URL(r.url).pathname === "/")) ?? phonePage(c, r) },
+  // The web app, on computers and phones. It reads nothing.
+  { path: WEB_PAGE, methods: ["GET", "HEAD"], limit: "none", database: false, handler: (c, r) => webPage(c, r) },
   { path: /^\/app\/[A-Za-z0-9._-]+$/, methods: ["GET", "HEAD"], limit: "none", database: false, handler: (c, r, m) => webFile(c, r, m[0]!) },
   { path: /^\/sw\.js$/, methods: ["GET", "HEAD"], limit: "none", database: false, handler: (c, r) => webWorker(c, r) },
-  // A post's link opens in the web app on a computer; a phone falls through to openPage below.
+  { path: /^\/manifest\.webmanifest$/, methods: ["GET", "HEAD"], limit: "none", database: false, handler: (c) => webManifest(c) },
+  // A post's link opens in the web app, or in the iPhone app where it's installed and names this domain.
   { path: /^\/p\/0x[0-9a-fA-F]{40}$/, methods: ["GET", "HEAD"], limit: "none", database: false, handler: (c, r) => webPage(c, r) },
   // An invite's link opens the web join on phones and computers alike. A live code's page names the network for
   // link previews, which reads the invite and the settings.
@@ -416,7 +416,7 @@ const surfaces: Surface[] = [
     handler: (c, r, m) => webInvitePage(c, r, m[1]!),
   },
   // App-initiated passkey sign-in for self-hosted networks (ASWebAuthenticationSession).
-  { path: /^\/app-signin$/, methods: ["GET", "HEAD"], limit: "none", database: false, handler: (c, r) => webPage(c, r, true) },
+  { path: /^\/app-signin$/, methods: ["GET", "HEAD"], limit: "none", database: false, handler: (c, r) => webPage(c, r) },
   // The pages look up a cookie or a one-time link on every request.
   { path: /^\/admin(\/.*)?$/, limit: "REQUESTS", database: true, handler: (c, r, m) => adminPages(c, r, m[0]!) },
   // Anyone with a link can load it, and each load reads D1 and R2.
@@ -429,15 +429,11 @@ const surfaces: Surface[] = [
   { path: /^\/icon-dark$/, methods: ["GET", "HEAD"], limit: "PICTURES", database: false, handler: (c, r) => serveIcon(c.env, r, "dark") },
   // The web app's fonts, which read nothing.
   { path: /^\/i\/fonts\/([^/]+)$/, methods: ["GET", "HEAD"], limit: "none", database: false, handler: (_c, _r, m) => fontResponse(m[1]!) },
-  { path: /^\/p\/(0x[0-9a-fA-F]{40})$/, methods: ["GET"], limit: "none", database: false, handler: (c, r, m) =>
-    onPhone(r) && !iphoneApp(c.env) ? computerPage("This post is in a private Fatline network. Open the link in a computer's browser.") : openPage(c.host, m[1]!.toLowerCase()) },
   // A welcome-back link, whose code rides after the #. Reads nothing.
-  { path: /^\/b$/, methods: ["GET"], limit: "none", database: false, handler: (c, r) =>
-    // Before the link is spent, on a phone with no way in.
-    onPhone(r) && !iphoneApp(c.env) ? computerPage("This link signs you back in to a private Fatline network. Open it in a computer's browser.") : backPage(c.host) },
+  { path: /^\/b$/, methods: ["GET"], limit: "none", database: false, handler: (c) => backPage(c.host) },
   // Where that page sends the code on, still after the #, to the web app: on a phone too, for one
   // without Fatline. Reads nothing.
-  { path: /^\/welcome-back$/, methods: ["GET", "HEAD"], limit: "none", database: false, handler: (c, r) => webPage(c, r, true) },
+  { path: /^\/welcome-back$/, methods: ["GET", "HEAD"], limit: "none", database: false, handler: (c, r) => webPage(c, r) },
   // A browser's sign-in link, where no app opened it. Reads nothing.
   {
     path: new RegExp(`^/w/${KEY}$`), methods: ["GET"], limit: "none", database: false,

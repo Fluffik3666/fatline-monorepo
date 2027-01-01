@@ -7,7 +7,7 @@ This folder has:
 - `src/server`: the server, a Cloudflare Worker on D1, with images in R2 and their smaller sizes from Cloudflare's Images binding. It creates its own tables on its first request.
 - `src/protocol`: the signed messages, approvals, and limits from the spec, which the server and clients share.
 - `client`: a scripted client that joins a network and posts the way the apps will.
-- `web`: the web app, for computers, which every network serves at its own address ([Browsers](../docs/NETWORK.md#browsers)). `npm run demo:web` runs it locally with made-up people, and `npm run size` holds its first view to 40 kB of script and 10 kB of styles.
+- `web`: the web app, for computers and phones, which every network serves at its own address ([Browsers](../docs/NETWORK.md#browsers)). `npm run demo:web` runs it locally with made-up people, and `npm run size` holds its first view to 40 kB of script and 10 kB of styles.
 
 The admin pages are at `/admin`, reached through a one-time link: `npm run admin` prints one for a network you deployed, and the iPhone app and `npm run client -- admin-link` ask for one.
 

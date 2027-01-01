@@ -1,17 +1,13 @@
 import { iphoneApp } from "./env.ts";
 import type { Context, Env } from "./env.ts";
-import { escape, hashOfScript } from "./http.ts";
+import { escape } from "./http.ts";
 import { previewTags } from "./invite.ts";
-import { computerPage, OPEN_SCRIPT } from "./links.ts";
 
 /**
  * The web app (docs/NETWORK.md, Browsers): a network serves it from its own address, so the
  * app's requests are same-origin and its key works only here. The files are built from network/web
  * into web/dist and reach the Worker as static assets (wrangler.jsonc).
  */
-
-/** A phone or a tablet, which gets the page that points to the iPhone app instead: the web app is for computers. */
-export const onPhone = (request: Request) => /Mobi|iPhone|iPad|iPod|Android/i.test(request.headers.get("user-agent") ?? "");
 
 /**
  * The app loads only its own files and talks only to this network: no inline script or style, nothing
@@ -35,13 +31,11 @@ async function asset(env: Env, request: Request, path: string, headers: Record<s
 }
 
 /**
- * One of the app's pages. Every one is the same document, which reads the address itself. Null on a
- * phone, unless `phones`: a welcome-back link, which a phone without
- * Fatline may go on with here (links.ts, backPage). Its `<head>` says where the network's iPhone app is,
+ * One of the app's pages. Every one is the same document, on a computer and a phone alike, which reads
+ * the address itself. Its `<head>` says where the network's iPhone app is,
  * if it has one to offer, so the app knows as it draws (web/src/lib/iphone.ts).
  */
-export async function webPage(context: Context, request: Request, phones = false): Promise<Response | null> {
-  if (!phones && onPhone(request)) return null;
+export async function webPage(context: Context, request: Request): Promise<Response | null> {
   const app = iphoneApp(context.env);
   const page = await asset(context.env, request, "/index.html", {
     "content-type": "text/html; charset=utf-8",
@@ -74,7 +68,7 @@ function changed(file: Response, body: string): Response {
  * made-up code gets the page as it is. `code` is as it is in the path.
  */
 export async function webInvitePage(context: Context, request: Request, code: string): Promise<Response | null> {
-  const [page, tags] = await Promise.all([webPage(context, request, true), request.method === "HEAD" ? "" : previewTags(context, code)]);
+  const [page, tags] = await Promise.all([webPage(context, request), request.method === "HEAD" ? "" : previewTags(context, code)]);
   return page && tags ? withHead(page, tags) : page;
 }
 
@@ -94,38 +88,8 @@ export async function webWorker(context: Context, request: Request): Promise<Res
   return worker && app ? changed(worker, `${await worker.text()}\n// iphone-app: ${app}\n`) : worker;
 }
 
-/**
- * What a phone gets at the app's address: the network is in Fatline for iPhone, and on the web from a
- * computer. Without an app to offer (IPHONE_DOWNLOAD_URL), it only says to use a computer. Null on a computer. Reads nothing.
- */
-export async function phonePage(context: Context, request: Request): Promise<Response | null> {
-  if (!onPhone(request)) return null;
-  const open = `fatline://open?network=${encodeURIComponent(context.host)}`;
-  const get = iphoneApp(context.env);
-  if (!get) return computerPage("This private network is for computers. Open this address in a computer's browser.");
-  const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>Fatline</title>
-<style>
-:root { color-scheme: light; --paper: #ffffff; --ink: #18181b; --outline: #e5e5e8; --action: #2f5bea; --action-ink: #ffffff; }
-body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--paper); color: var(--ink);
-  font: 14px/20px Inter, -apple-system, system-ui, sans-serif; }
-main { padding: 32px; max-width: 326px; display: flex; flex-direction: column; gap: 8px; }
-p { margin: 0 0 16px; }
-a { height: 40px; border-radius: 6px; line-height: 40px; text-align: center; text-decoration: none; font-weight: 600; color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--outline); }
-a#open { background: var(--action); color: var(--action-ink); box-shadow: none; }
-</style></head>
-<body><main><p>On a phone, this private network is in Fatline for iPhone. On a computer, open this address in a browser.</p>
-<a id="open" href="${open}">Open in Fatline</a><a href="${get.replace(/&/g, "&amp;")}">Get Fatline for iPhone</a></main>
-<script>${OPEN_SCRIPT}</script>
-</body></html>`;
-  return new Response(html, {
-    headers: {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "no-store",
-      "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${await hashOfScript(OPEN_SCRIPT)}'; frame-ancestors 'none'`,
-      "x-content-type-options": "nosniff",
-    },
-  });
-}
+/** What a phone keeps the app by on its Home Screen. Named by its address, since the network's name is its members'. */
+export const webManifest = (context: Context) => new Response(JSON.stringify({
+  name: context.host, short_name: context.host.split(".")[0], id: "/", start_url: "/", scope: "/", display: "standalone", background_color: "#ffffff", theme_color: "#f7f7f8",
+  icons: [{ src: "/icon", sizes: "any", purpose: "any" }],
+}), { headers: { "content-type": "application/manifest+json", "cache-control": "no-cache", "x-content-type-options": "nosniff" } });

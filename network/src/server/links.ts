@@ -2,8 +2,8 @@ import { INVITE_CODE } from "../protocol/approvals.ts";
 import { hashOfScript, json } from "./http.ts";
 
 /**
- * Links to posts, `https://<host>/p/<hash>`. Outside the apps they show a page that opens the post in
- * Fatline. With APPLE_APP_ID set, the network also serves Apple's association file, so an app whose
+ * Links to posts, `https://<host>/p/<hash>`, which outside the apps open in the web app (web.ts), and the
+ * pages of the links that open Fatline. With APPLE_APP_ID set, the network also serves Apple's association file, so an app whose
  * Associated Domains name this host opens those links itself, without the page.
  */
 
@@ -13,11 +13,6 @@ import { hashOfScript, json } from "./http.ts";
  * same on every page, and the one hash in the CSP allows it.
  */
 export const OPEN_SCRIPT = `location.href = document.getElementById("open").href;`;
-
-/** The page a post's link shows outside the apps. It shows nothing from the post. `hash` is checked by the route. */
-export function openPage(host: string, hash: string) {
-  return appPage(`fatline://open?network=${encodeURIComponent(host)}&amp;post=${hash}`, "This post is in a private Fatline network.");
-}
 
 /**
  * A welcome-back link's page, `https://<host>/b#<code>` (welcomeback.ts). The code rides after the #,
@@ -60,14 +55,11 @@ export function browserPage(host: string, key: string, query: URLSearchParams) {
   return appPage(`fatline://open?network=${encodeURIComponent(host)}&amp;web=${key}${extra}`, "Sign this browser in with Fatline on your iPhone.");
 }
 
-/** What a phone gets where the network offers no iPhone app: one line, since the web app is for computers. */
-export const computerPage = (line: string) => appPage(null, line, "");
-
 /**
  * A page with one line and one button, which opens a `fatline://` link, and maybe a quieter second link
  * under it (`more`). All are the server's own words.
  */
-async function appPage(link: string | null, line: string, script = OPEN_SCRIPT, more = "") {
+async function appPage(link: string, line: string, script = OPEN_SCRIPT, more = "") {
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Fatline</title>
@@ -80,14 +72,14 @@ a { display: inline-block; margin-top: 16px; padding: 0 16px; line-height: 40px;
   text-decoration: none; font-weight: 600; }
 a.quiet { display: block; width: fit-content; margin: 8px auto 0; background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--outline); }
 </style></head>
-<body><main><p id="line">${line}</p>${link === null ? "" : `<a id="open" href="${link}">Open in Fatline</a>`}${more}</main>
-${script ? `<script>${script}</script>` : ""}
+<body><main><p id="line">${line}</p><a id="open" href="${link}">Open in Fatline</a>${more}</main>
+<script>${script}</script>
 </body></html>`;
   return new Response(html, {
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store",
-      "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; ${script ? `script-src 'sha256-${await hashOfScript(script)}'; ` : ""}frame-ancestors 'none'`,
+      "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${await hashOfScript(script)}'; frame-ancestors 'none'`,
       // A welcome-back code is in this page's address: it's sent on to nobody.
       "referrer-policy": "no-referrer",
       "x-content-type-options": "nosniff",
