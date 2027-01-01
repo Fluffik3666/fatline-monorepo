@@ -504,6 +504,16 @@ export const MIGRATIONS: string[][] = [
     "CREATE INDEX chat_files_by_expires ON chat_files (expires)",
     "CREATE TABLE chat_backups (fid INTEGER PRIMARY KEY, id TEXT NOT NULL, bytes INTEGER NOT NULL, made INTEGER NOT NULL)",
   ],
+  // 65: What's in the bucket, for STORAGE_LIMIT_GB (storage.ts): each object's size, and their sum, which
+  // triggers keep so checking it reads one row.
+  [
+    "CREATE TABLE stored (key TEXT PRIMARY KEY, bytes INTEGER NOT NULL)",
+    "CREATE TABLE stored_total (one INTEGER PRIMARY KEY CHECK (one = 1), bytes INTEGER NOT NULL)",
+    "INSERT INTO stored_total (one, bytes) VALUES (1, 0)",
+    trigger("stored_added", "AFTER INSERT ON stored", "UPDATE stored_total SET bytes = bytes + NEW.bytes WHERE one = 1"),
+    trigger("stored_changed", "AFTER UPDATE OF bytes ON stored", "UPDATE stored_total SET bytes = bytes + NEW.bytes - OLD.bytes WHERE one = 1"),
+    trigger("stored_removed", "AFTER DELETE ON stored", "UPDATE stored_total SET bytes = bytes - OLD.bytes WHERE one = 1"),
+  ],
 ];
 
 /** The version of a database with everything in it. */
