@@ -331,6 +331,8 @@ struct ChatView: View {
             }
             .scrollPosition($position)
             .defaultScrollAnchor(.bottom)
+            // A photo's line is tall, and lays out after the chat has scrolled for it.
+            .defaultScrollAnchor(.bottom, for: .sizeChanges)
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: thread?.lines.count) { withAnimation(Platform.reduceMotion ? nil : .default) { position.scrollTo(edge: .bottom) } }
         }
@@ -658,6 +660,8 @@ private struct SafetyCodeCard: View {
     @Environment(NetworkModel.self) private var model
     @State private var code: NetworkChats.SafetyCode?
     @State private var problem: String?
+    @State private var scanning = false
+    @State private var mismatch = false
 
     var body: some View {
         let verified = model.chats?.isVerified(fid) == true
@@ -679,6 +683,25 @@ private struct SafetyCodeCard: View {
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("safety-code")
+                SafetyQRView(digits: code.digits)
+                if !verified, SafetyQR.canScan {
+                    Button("Scan their code", systemImage: "qrcode.viewfinder") { scanning = true }
+                        .font(FatlineStyle.bodyStrong)
+                        .frame(minHeight: FatlineStyle.buttonHitHeight)
+                        .sheet(isPresented: $scanning) {
+                            SafetyScanner(digits: code.digits) { same in
+                                scanning = false
+                                Platform.haptic(same ? .done : .problem)
+                                if same { model.chats?.verify(fid, code) } else { mismatch = true }
+                            }
+                            .ignoresSafeArea()
+                        }
+                }
+                if mismatch {
+                    Text("Those codes don’t match. First check you’ve both opened this screen for each other, then don’t send anything private until they do.")
+                        .font(FatlineStyle.meta)
+                        .foregroundStyle(FatlineStyle.danger)
+                }
                 if verified {
                     Button("They don’t match any more", role: .destructive) { model.chats?.unverify(fid) }
                         .font(FatlineStyle.meta)

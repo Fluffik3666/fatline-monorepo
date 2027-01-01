@@ -61,6 +61,12 @@ struct NetworkSettingsView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("network-settings-notifications")
                     TextColumnDivider()
+                    if model.showsChats {
+                        Button { open(.chats) } label: { SettingsRow(symbol: "lock.shield", title: "Chats and lock") }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("network-settings-chats")
+                        TextColumnDivider()
+                    }
                     Button { open(.muted) } label: {
                         SettingsRow(symbol: "speaker.slash", title: "Muted", value: mutedCount == 0 ? nil : "\(mutedCount)")
                     }

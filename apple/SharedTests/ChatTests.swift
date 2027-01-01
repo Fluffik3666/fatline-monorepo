@@ -538,4 +538,12 @@ final class ChatTests: XCTestCase {
     }
 
     private func XCTUnwrapAsync<Value>(_ value: Value?) throws -> Value { try XCTUnwrap(value) }
+
+    func testAScannedCodeIsTheirsAnothersOrNoneAtAll() throws {
+        let digits = "12345 67890"
+        XCTAssertEqual(SafetyQR.matches(SafetyQR.text(digits), digits), true)
+        XCTAssertEqual(SafetyQR.matches(SafetyQR.text("12345 67891"), digits), false)
+        XCTAssertNil(SafetyQR.matches("https://example.com", digits))
+        XCTAssertNotNil(SafetyQR.image(digits))
+    }
 }
