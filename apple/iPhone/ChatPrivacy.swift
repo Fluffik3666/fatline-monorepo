@@ -158,11 +158,30 @@ private struct ChatBackupSection: View {
             if on {
                 Button("Show recovery code") { Task { if await AppLock.ask("Show your recovery code") { code = chats.recoveryCode } } }
                 Button("Turn off and delete backup", role: .destructive) { stopping = true }
+                .confirmationDialog("Delete your backup?", isPresented: $stopping, titleVisibility: .visible) {
+                    Button("Turn off and delete", role: .destructive) { run { try await chats.stopBackups() } }
+                } message: { Text("If you lose this iPhone, its chats go with it.") }
             } else {
                 Button("Turn on backups") { run { code = try await chats.startBackups() } }
                     .accessibilityIdentifier("backup-start")
             }
+            // Each of these hangs on a row of its own: on the section, every row would try to show it, and none would.
             Button("Restore from a backup") { restoring = true }.accessibilityIdentifier("backup-restore")
+            .alert("Restore from a backup", isPresented: $restoring) {
+                TextField("Recovery code", text: $typed).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                Button("Restore") {
+                    let text = typed
+                    typed = ""
+                    run {
+                        try await chats.restore(text)
+                        done = "Your chats are back."
+                    }
+                }
+                Button("Cancel", role: .cancel) { typed = "" }
+            } message: { Text("The 32 letters and digits you saved when you turned backups on.") }
+            // The code's own, so it shows whichever button asked for it.
+            Text("Updated daily while it’s on").font(FatlineStyle.meta).foregroundStyle(FatlineStyle.secondary)
+            .sheet(item: Binding(get: { code.map(Shown.init) }, set: { if $0 == nil { code = nil } })) { RecoveryCodeView(code: $0.code) }
             if let done { Text(done).foregroundStyle(FatlineStyle.secondary) }
             if let problem { Text(problem).foregroundStyle(FatlineStyle.danger) }
         } header: { Text("Backup") } footer: {
@@ -170,22 +189,6 @@ private struct ChatBackupSection: View {
         }
         .disabled(working)
         .onAppear { on = chats.recoveryCode != nil }
-        .sheet(item: Binding(get: { code.map(Shown.init) }, set: { if $0 == nil { code = nil } })) { RecoveryCodeView(code: $0.code) }
-        .alert("Restore from a backup", isPresented: $restoring) {
-            TextField("Recovery code", text: $typed).textInputAutocapitalization(.characters).autocorrectionDisabled()
-            Button("Restore") {
-                let text = typed
-                typed = ""
-                run {
-                    try await chats.restore(text)
-                    done = "Your chats are back."
-                }
-            }
-            Button("Cancel", role: .cancel) { typed = "" }
-        } message: { Text("The 32 letters and digits you saved when you turned backups on.") }
-        .confirmationDialog("Delete your backup?", isPresented: $stopping, titleVisibility: .visible) {
-            Button("Turn off and delete", role: .destructive) { run { try await chats.stopBackups() } }
-        } message: { Text("If you lose this iPhone, its chats go with it.") }
     }
 
     private struct Shown: Identifiable {
