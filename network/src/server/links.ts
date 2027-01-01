@@ -72,14 +72,14 @@ async function appPage(link: string | null, line: string, script = OPEN_SCRIPT, 
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Fatline</title>
 <style>
-:root { color-scheme: light dark; --paper: #f6f1e6; --ink: #1f3d2b; }
-@media (prefers-color-scheme: dark) { :root { --paper: #14211a; --ink: #efe8d8; } }
+:root { color-scheme: light dark; --paper: #ffffff; --ink: #1b1c1e; --action: #5e6ad2; --action-ink: #ffffff; --outline: #d4d5d9; }
+@media (prefers-color-scheme: dark) { :root { --paper: #08090a; --ink: #f7f8f8; --outline: #2e2f34; } }
 body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--paper); color: var(--ink);
-  font: 16px/1.4 Inter, -apple-system, system-ui, sans-serif; }
+  font: 14px/20px Inter, -apple-system, system-ui, sans-serif; }
 main { text-align: center; padding: 16px; }
-a { display: inline-block; margin-top: 16px; padding: 0 24px; line-height: 44px; border-radius: 999px; background: var(--ink); color: var(--paper);
+a { display: inline-block; margin-top: 16px; padding: 0 16px; line-height: 40px; border-radius: 6px; background: var(--action); color: var(--action-ink);
   text-decoration: none; font-weight: 600; }
-a.quiet { display: block; width: fit-content; margin: 8px auto 0; background: none; color: var(--ink); }
+a.quiet { display: block; width: fit-content; margin: 8px auto 0; background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--outline); }
 </style></head>
 <body><main><p id="line">${line}</p>${link === null ? "" : `<a id="open" href="${link}">Open in Fatline</a>`}${more}</main>
 ${script ? `<script>${script}</script>` : ""}

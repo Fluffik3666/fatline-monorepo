@@ -1,53 +1,59 @@
-/* Fatline on the web. The web twin of apple/Shared/FatlineStyle.swift, at the iPhone's sizes: same
-   names, same values. Every size, color and radius in the app comes from here. Spacing is the 4 pt
-   scale: 4, 8, 12, 16, 24, 32, 48. */
+/* Fatline on the web, restyled after Linear: dense, calm, precise. The iPhone app's FatlineStyle.swift uses
+   the same names and values. Every size, color and radius in the app comes from here. Spacing is the 4 pt
+   scale: 4, 8, 12, 16, 24, 32, 48. Surfaces are told apart by hairline borders, never shadows. */
 @font-face { font-family: Inter; font-weight: 400; font-display: swap; src: url("/i/fonts/Inter-Regular.woff2") format("woff2"); }
 @font-face { font-family: Inter; font-weight: 600; font-display: swap; src: url("/i/fonts/Inter-SemiBold.woff2") format("woff2"); }
 :root {
   color-scheme: light dark;
-  --paper: #fdfbf7; --ink: #0a2f1d; --secondary: #54635a; --action: #0a2f1d; --action-ink: #fdfbf7; --action-lit: #164631;
-  --quiet: #ecefe8; --line: #dfe4dc; --outline: #c5cec6; --danger: #c4001a;
-  /* An @mention, a green of its own. */
-  --mention: #1f7a4d;
-  /* Reply and Like and their counts: a step quieter than secondary, as X's row is. 4.6:1 on paper. The iPhone's FatlineStyle.tertiary. */
-  --tertiary: #68776e;
-  --ring: rgb(10 47 29 / 0.1); --press: rgb(10 47 29 / 0.08); --glass: rgb(253 251 247 / 0.8); --shadow: rgb(10 47 29 / 0.14);
-  --gutter: 16px; --avatar: 40px; --avatar-gap: 8px; --text-column: 64px; --post: 15px; --post-line: 20px; --post-top: 8px; --card: 12px; --glass-card: 28px; --field: 18px;
-  --rail: 240px; --column: 620px; --pane: 420px; --head: 60px; --list-row: 56px;
-  --signin: 360px; --code: 288px; --count: 20px; --single-picture: 512px; --card-picture: 56px; --activity-picture: 64px; --activity-avatar: 32px; --activity-overlap: 4px;
+  --paper: #ffffff; --ink: #1b1c1e; --secondary: #5e6068; --action: #5e6ad2; --action-ink: #ffffff; --action-lit: #4b56b8;
+  --quiet: #f4f5f8; --line: #e9e8ea; --outline: #d4d5d9; --danger: #c4001a;
+  /* An @mention and a link share the one indigo, a step darker than the button's so it reads as text: 6.3:1 on paper. */
+  --mention: #4b56b8;
+  /* Reply and Like and their counts: a step quieter than secondary. 4.9:1 on paper, 4.6:1 on quiet. */
+  --tertiary: #6d6f78;
+  /* A hover or selected row's fill, a hairline round a picture, and the backdrop of a dialog. */
+  --ring: rgb(27 28 30 / 0.1); --press: rgb(27 28 30 / 0.05); --glass: #f4f5f8; --scrim: rgb(0 0 0 / 0.32);
+  --gutter: 16px; --avatar: 40px; --avatar-gap: 8px; --text-column: 64px; --post: 14px; --post-line: 20px; --post-top: 8px; --card: 8px; --control: 6px; --glass-card: 8px; --field: 6px;
+  --rail: 224px; --column: 620px; --pane: 420px; --head: 48px; --list-row: 44px; --row: 32px;
+  --signin: 360px; --code: 288px; --count: 18px; --single-picture: 512px; --card-picture: 56px; --activity-picture: 64px; --activity-avatar: 32px; --activity-overlap: 4px;
   /* Faces behind a stack's replies overlap with a ring of paper. */
-  --toolbar-mark: 28px; --face: 20px; --face-overlap: 8px; --face-ring: 2px;
+  --toolbar-mark: 20px; --face: 20px; --face-overlap: 8px; --face-ring: 2px;
   /* Polls: a bar per option, count slot, and the who-voted sheet. */
-  --poll-bar: 36px; --poll-count: 16px; --sheet: 420px; --poll-fill: 0.26s; --poll-outline: 0.2s;
-  /* The brand's green in light and dark alike, behind a story, so these stay out of the dark block. Web only. */
-  --forest: #0a2f1d; --forest-ink: #fdfbf7;
+  --poll-bar: 32px; --poll-count: 16px; --sheet: 420px; --poll-fill: 0.26s; --poll-outline: 0.2s;
+  /* The ground behind a story, in light and dark alike, so these stay out of the dark block. Web only. */
+  --forest: #141516; --forest-ink: #f7f8f8;
   /* The smaller code sits under a passkey. */
   --code-small: 168px;
   /* Web sign-in: three CSS pixels per square on a 57-square code, plus the white border. */
-  --sign-in-width: 320px; --sign-in-code: calc(171px + 2 * var(--gutter)); --sign-in-radius: 16px;
+  --sign-in-width: 320px; --sign-in-code: calc(171px + 2 * var(--gutter)); --sign-in-radius: 8px;
   --sign-in-border: 4px; --sign-in-white: #fff;
   /* A generated picture's letter, on its gradient in light and dark alike (docs/NETWORK.md, Pictures). */
   --picture-ink: #fdfbf7;
+  /* Hover and press take 120 ms, and none at all for someone who asked for less motion. */
+  --quick: 120ms;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #121b16; --ink: #f0f1e9; --secondary: #aab8af; --action: #c0d8c7; --action-ink: #0a2f1d; --action-lit: #d6e7db;
-    --quiet: #25342b; --line: #3a493f; --outline: #506256; --danger: #ff8a80;
-    --mention: #8fd3a8; --tertiary: #808e85;
-    --ring: rgb(240 241 233 / 0.1); --press: rgb(240 241 233 / 0.12); --glass: rgb(37 52 43 / 0.76); --shadow: rgb(0 0 0 / 0.4);
+    --paper: #08090a; --ink: #f7f8f8; --secondary: #9ca0a8; --action: #5e6ad2; --action-ink: #ffffff; --action-lit: #828fff;
+    --quiet: #141516; --line: #1f2023; --outline: #2e2f34; --danger: #ff7b7b;
+    --mention: #8c96f0; --tertiary: #7c8088;
+    --ring: rgb(247 248 248 / 0.1); --press: rgb(247 248 248 / 0.06); --glass: #141516; --scrim: rgb(0 0 0 / 0.6);
   }
 }
+@media (prefers-reduced-motion: reduce) { :root { --quick: 0ms; } }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/22px Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/20px Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
 h1, h2, h3, p { margin: 0; }
 img { display: block; }
-:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--action-lit); outline-offset: 2px; }
+/* One 120 ms ease for hover and press on everything that can be pressed. */
+a, button, .input, .find select { transition: background-color var(--quick) ease-out, color var(--quick) ease-out, box-shadow var(--quick) ease-out; }
 
-/* Type: 34, 24, 16, 15 and 13 only, regular or semibold. Posts are 15 on 20, as the iPhone's, so they wrap where X's do. */
-.title { font-size: 24px; line-height: 28px; font-weight: 600; letter-spacing: -0.4px; }
+/* Type: 28, 24, 16, 14, 13 and 12 only, regular or semibold. Posts are 14 on 20, as the iPhone's. */
+.title { font-size: 16px; line-height: 20px; font-weight: 600; letter-spacing: -0.2px; }
 .strong, .name { font-weight: 600; line-height: 20px; }
 .meta { font-size: 13px; line-height: 16px; color: var(--secondary); }
 .meta b { font-weight: 600; color: var(--ink); }
@@ -55,22 +61,24 @@ img { display: block; }
 .danger { color: var(--danger); }
 
 /* The three columns: a rail, the feed, and Activity or what you opened. */
-.app { height: 100vh; display: flex; justify-content: center; overflow: hidden; }
-/* Never wider than its width, however long the network's name is: the name is cut short instead. */
+.app { height: 100vh; display: flex; overflow: hidden; }
 .rail { flex: 0 0 var(--rail); min-width: 0; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
-.col { flex: 1 1 480px; min-width: 0; max-width: var(--column); border-left: 1px solid var(--line); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+.col { flex: 1 1 480px; min-width: 0; border-left: 1px solid var(--line); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
 .pane { flex: 1 1 320px; min-width: 0; max-width: var(--pane); display: flex; flex-direction: column; position: relative; }
+/* Home, Activity and the lists have no third column until something is opened, so the feed takes its width. */
+.pane:empty { display: none; }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 /* No scroll bars. A Mac set to always show them draws a 15px track inside each column, which eats the right gutter. A wheel, a trackpad and the keys still scroll. */
 .scroll, .pics, .write { scrollbar-width: none; }
 .scroll::-webkit-scrollbar, .pics::-webkit-scrollbar, .write::-webkit-scrollbar { display: none; }
+.head > .title { min-width: 0; }
 .head { flex: none; height: var(--head); padding: 0 var(--gutter); display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); }
 .rule { height: 1px; background: var(--line); }
 /* Between posts' stacks, in the feed and a post's pane: the column's width, in quiet. */
 .rule.quiet { background: var(--quiet); }
 .rule.inset { margin-left: var(--text-column); }
-.section { padding: 24px var(--gutter) 4px; font-weight: 600; }
-.note { padding: 16px var(--gutter) 0 var(--text-column); }
+.section { padding: 24px var(--gutter) 4px; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--secondary); }
+.note { padding: 16px var(--gutter) 0 var(--text-column); overflow-wrap: anywhere; }
 .pane .note { padding-left: var(--gutter); }
 
 /* Avatars, marks and glyph columns share the 40-wide column; text starts at 68. */
@@ -94,14 +102,24 @@ picture { display: contents; }
 .icon.bold { stroke-width: 2.4; }
 .icon.filled { fill: currentColor; }
 
-/* Rail */
-.rail-row { height: var(--list-row); padding: 0 8px; border-radius: var(--card); display: flex; align-items: center; gap: var(--avatar-gap); }
-.nav { height: 44px; padding: 0 8px; border-radius: 22px; display: flex; align-items: center; gap: var(--avatar-gap); }
-.nav[aria-current] { background: var(--press); font-weight: 600; }
-/* What's new in Activity, until it's opened: a circle, or a capsule past one digit. */
-.count { flex: none; min-width: var(--count); height: var(--count); padding: 0 4px; border-radius: calc(var(--count) / 2); background: var(--action); color: var(--action-ink); font-size: 13px; line-height: var(--count); font-weight: 600; text-align: center; }
+/* Rail: compact 32 high rows, 13 on 16, a quiet fill on the open one. */
+/* The sidebar keeps its width whatever the network is called: min-width 0 lets its name shrink to an ellipsis. */
+.rail { padding: 12px 8px; gap: 2px; background: var(--quiet); overflow: hidden; }
+.rail-row { height: 40px; padding: 0 8px; border-radius: var(--control); display: flex; align-items: center; gap: 8px; }
+.rail-row .name, .nav { font-size: 13px; line-height: 16px; }
+.rail-row .meta { font-size: 12px; }
+.rail-row .mark, .rail-row img.mark { width: 20px; height: 20px; margin: 0; border-radius: 5px; font-size: 12px; line-height: 20px; }
+.nav { height: var(--row); padding: 0 8px; border-radius: var(--control); display: flex; align-items: center; gap: 8px; color: var(--secondary); }
+.nav .glyph { width: 20px; }
+.nav .icon { width: 16px; height: 16px; }
+.nav:hover, .you:hover { background: var(--press); color: var(--ink); }
+.nav:active, .you:active { background: var(--ring); }
+.nav[aria-current] { background: var(--press); color: var(--ink); font-weight: 600; }
+/* What's new in Activity, until it's opened: a small rounded tile. */
+.count { flex: none; min-width: var(--count); height: var(--count); padding: 0 5px; border-radius: var(--control); background: var(--action); color: var(--action-ink); font-size: 12px; line-height: var(--count); font-weight: 600; text-align: center; }
 /* You, at the foot of the rail: your name is where Settings is. */
 .you[aria-current] { background: var(--press); }
+.you { height: 40px; }
 .you .icon { color: var(--secondary); }
 .stack { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .grow { flex: 1; min-width: 0; }
@@ -114,24 +132,28 @@ picture { display: contents; }
 .post > .face, .post > .av { margin-top: 4px; }
 .post.plain { padding-bottom: 12px; }
 .post.picked { background: var(--press); }
+@media (hover: hover) { .post:hover:not(.picked) { background: var(--press); } }
 .post.above::before, .post.below::after { content: ""; position: absolute; left: 35px; width: 2px; background: var(--outline); }
 /* The line stops 4 short of the avatar, which hangs 4 under the padding: so it's the padding's height. */
 .post.above::before { top: 0; height: var(--post-top); }
 .post.below::after { top: calc(var(--post-top) + 4px + var(--avatar) + 4px); bottom: 0; }
 .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .line1 { display: flex; align-items: baseline; gap: 8px; }
-.text { overflow-wrap: anywhere; white-space: pre-wrap; }
-.text a { text-decoration: underline; text-decoration-color: var(--outline); text-underline-offset: 2px; }
+.text { max-width: 80ch; overflow-wrap: anywhere; white-space: pre-wrap; }
+.text a { color: var(--mention); text-decoration: underline; text-decoration-color: var(--outline); text-underline-offset: 2px; }
+.text a:hover { text-decoration-color: currentColor; }
 /* A member's @username, bold as in posts, with no line. */
-.text a.strong { text-decoration: none; }
+.text a.strong { color: var(--mention); text-decoration: none; }
 .mention { color: var(--mention); }
 /* Reply and Like, 12 under the words, pictures or cards above them as X's row is:
    the body's 4 and 8 more. Each count 4 from its icon. */
 .acts { height: 20px; margin-top: 8px; display: flex; align-items: center; }
 .act { flex: none; width: 64px; height: 44px; display: flex; align-items: center; gap: 4px; font-size: 13px; line-height: 16px; color: var(--tertiary); }
+.act .icon, .tap .icon { width: 18px; height: 18px; }
 .act.lit { color: var(--action-lit); }
+a.act:hover, button.act:hover { color: var(--ink); }
 .act.end { width: 44px; justify-content: center; margin-left: auto; margin-right: -12px; }
-.more { position: relative; height: 44px; padding-left: var(--text-column); display: flex; align-items: center; font-weight: 600; color: var(--action); }
+.more { position: relative; height: 44px; padding-left: var(--text-column); display: flex; align-items: center; font-weight: 600; color: var(--action-lit); }
 .more::before { content: ""; position: absolute; left: 35px; top: 4px; height: 36px; border-left: 2px dotted var(--outline); }
 /* "Show more" ending a stack, under replies opened in place: the line stops at its middle. */
 .more.last::before { height: 18px; }
@@ -177,7 +199,7 @@ button.more { width: 100%; }
 /* An Activity row, as the iPhone's: what happened as a glyph in the avatar's column, beside the people's
    pictures, each over the next with a ring of the row's own color between them, above the sentence.
    The sentence's link covers the row, and the pictures sit over it, so each opens its person. */
-.happened > .glyph { height: var(--activity-avatar); align-items: center; color: var(--action); }
+.happened > .glyph { height: var(--activity-avatar); align-items: center; color: var(--secondary); }
 .happened > .body { gap: 8px; }
 /* With no one's picture, as for a browser, the glyph centers on the words. */
 .happened.alone > .glyph { height: auto; align-self: center; }
@@ -196,16 +218,22 @@ button.more { width: 100%; }
 /* Lists: Members and Settings rows are 56 high. */
 .item { height: var(--list-row); padding: 0 var(--gutter); display: flex; align-items: center; gap: var(--avatar-gap); width: 100%; text-align: left; }
 .item[aria-current] { background: var(--press); }
-.item.tall { height: 72px; }
+.item:hover { background: var(--press); }
+.item.tall { height: 56px; }
+.item .icon { width: 20px; height: 20px; }
 
-/* Controls */
-.pill { height: 32px; padding: 8px 16px; border-radius: 16px; background: var(--quiet); font-size: 13px; line-height: 16px; font-weight: 600; }
-.btn { height: 44px; padding: 0 24px; border-radius: 22px; background: var(--action); color: var(--action-ink); font-weight: 600; line-height: 44px; text-align: center; display: block; }
+/* Controls: 6 radius, a 32 high row, indigo only on the primary one. */
+.pill { height: 24px; padding: 4px 8px; border-radius: var(--control); background: var(--quiet); box-shadow: inset 0 0 0 1px var(--line); font-size: 12px; line-height: 16px; font-weight: 600; }
+.btn { height: 32px; padding: 0 12px; border-radius: var(--control); background: var(--action); color: var(--action-ink); font-size: 13px; font-weight: 600; line-height: 32px; text-align: center; display: block; }
+.btn:hover:enabled { background: color-mix(in srgb, var(--action), #000 12%); }
+.btn:active:enabled { background: color-mix(in srgb, var(--action), #000 22%); }
 .btn:disabled { background: var(--quiet); color: var(--secondary); cursor: default; }
 .btn.out { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--outline); }
-.btn.small { height: 32px; padding: 0 16px; border-radius: 16px; font-size: 13px; line-height: 32px; }
+.btn.out:hover:enabled, .btn.quiet:hover:enabled { background: var(--press); }
+.btn.small { height: 28px; padding: 0 10px; font-size: 13px; line-height: 28px; }
 .btn.out:disabled { color: var(--secondary); }
 .btn.danger { background: var(--danger); color: var(--paper); }
+.btn.danger:hover:enabled { background: var(--danger); filter: brightness(0.92); }
 .btn.start { align-self: flex-start; }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .btns .btn { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -225,24 +253,26 @@ button.more { width: 100%; }
 .pair { display: flex; flex-direction: column; gap: 4px; }
 .field { display: flex; flex-direction: column; gap: 8px; }
 .field-head { display: flex; justify-content: space-between; gap: 8px; }
-.input { display: block; width: 100%; height: 44px; padding: 12px 16px; border: 0; border-radius: var(--field); background: var(--quiet); font: inherit; line-height: 20px; color: var(--ink); resize: none; }
+.input { display: block; width: 100%; height: 36px; padding: 8px 12px; border: 0; border-radius: var(--field); background: var(--paper); box-shadow: inset 0 0 0 1px var(--outline); font: inherit; line-height: 20px; color: var(--ink); resize: none; }
 textarea.input { height: 84px; }
+.input:hover { box-shadow: inset 0 0 0 1px var(--tertiary); }
+.input::placeholder { color: var(--tertiary); }
 .space { height: 24px; }
 
 /* Loading: quiet bars where the first posts will be. */
 .sk { display: flex; gap: var(--avatar-gap); padding: var(--post-top) var(--gutter) 12px; border-bottom: 1px solid var(--quiet); }
 .sk .bars { flex: 1; display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
-.sk .bar { height: 12px; border-radius: 6px; background: var(--quiet); }
+.sk .bar { height: 12px; border-radius: 4px; background: var(--quiet); }
 .sk .bar.short { width: 96px; }
 .sk .bar.mid { width: 60%; }
 .sk .av { box-shadow: none; margin-top: 4px; }
 
 /* Picture viewer */
-.viewer { position: fixed; inset: 0; padding: 16px; background: rgb(0 0 0 / 0.88); color: #f0f1e9; display: flex; flex-direction: column; gap: 16px; z-index: 2; }
+.viewer { position: fixed; inset: 0; padding: 16px; background: rgb(0 0 0 / 0.88); color: #f7f8f8; display: flex; flex-direction: column; gap: 16px; z-index: 2; }
 .viewer header, .viewer .stage { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .viewer .stage { flex: 1; min-height: 0; }
 .viewer .stage img { flex: 0 1 auto; min-width: 0; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: var(--card); margin: 0 auto; }
-.viewer .round { flex: none; width: 44px; height: 44px; border-radius: 50%; background: rgb(37 52 43 / 0.76); box-shadow: inset 0 0 0 1px rgb(240 241 233 / 0.14); display: flex; align-items: center; justify-content: center; }
+.viewer .round { flex: none; width: 36px; height: 36px; border-radius: var(--control); background: rgb(20 21 22 / 0.8); box-shadow: inset 0 0 0 1px rgb(247 248 248 / 0.14); display: flex; align-items: center; justify-content: center; }
 .viewer .round:disabled { opacity: 0.4; cursor: default; }
 /* The post under the picture, at a post's text width in the feed so lines stay readable, and three lines at most. */
 .viewer footer { width: fit-content; max-width: min(100%, calc(var(--column) - var(--text-column) - var(--gutter))); margin: 0 auto; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
@@ -258,25 +288,27 @@ textarea.input { height: 84px; }
 .composer.open .tools, .suggest, .thumbs, .poll-fields { flex: 0 0 calc(100% - var(--avatar) - var(--avatar-gap)); margin-left: calc(var(--avatar) + var(--avatar-gap)); }
 .tool-icons { display: flex; align-items: center; }
 .tool-icons.start, .tap.start { margin-left: -12px; }
-.tap.lit { border-radius: 50%; background: var(--press); }
+.tap.lit { border-radius: var(--control); background: var(--press); }
+.tap:hover:enabled { color: var(--ink); }
 .tap:disabled { opacity: 0.4; cursor: default; }
 .suggest { max-width: 304px; border-radius: var(--card); box-shadow: inset 0 0 0 1px var(--outline); overflow: hidden; }
 .suggest button { width: 100%; height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 8px; text-align: left; }
-.suggest button[aria-selected="true"] { background: var(--quiet); }
+.suggest button[aria-selected="true"], .suggest button:hover { background: var(--press); }
 .thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
 .thumb { position: relative; width: 140px; height: 140px; border-radius: var(--card); background: var(--quiet); box-shadow: inset 0 0 0 1px var(--ring); display: flex; align-items: center; justify-content: center; }
 .thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--card); }
 .thumb .tap { position: absolute; top: -4px; right: -4px; }
-.dot { width: 24px; height: 24px; border-radius: 50%; background: var(--action); color: var(--action-ink); display: flex; align-items: center; justify-content: center; }
+.dot { width: 24px; height: 24px; border-radius: var(--control); background: var(--action); color: var(--action-ink); display: flex; align-items: center; justify-content: center; }
 
-/* A reply is written in a glass card under the post it answers. The pill sits 12 from the card's corner: 28 - 12 = 16. */
+/* A reply is written in a raised card under the post it answers, held by a hairline. */
 .reply { flex: none; padding: 0 var(--gutter) var(--gutter); }
-.card-form { padding: 8px 12px 8px 16px; gap: 8px; border: 0; border-radius: var(--glass-card); background: var(--glass); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); box-shadow: inset 0 0 0 1px var(--ring), 0 8px 24px var(--shadow); }
+.card-form { padding: 8px 12px 8px 16px; gap: 8px; border: 0; border-radius: var(--glass-card); background: var(--glass); box-shadow: inset 0 0 0 1px var(--outline); }
 .card-form.open .write, .card-form.open .tools, .card-form .suggest, .card-form .thumbs { flex-basis: 100%; margin-left: 0; }
-/* Whom a reply's own pane answers, on the card's first line: 16 from the top, as from the left, clear of the 28 corner. */
+/* Whom a reply's own pane answers, on the card's first line. */
 .card-form .replying { flex-basis: 100%; padding-top: 8px; }
 .card-form .thumb { width: 64px; height: 64px; }
 .spin { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--outline); border-top-color: var(--secondary); animation: spin 0.8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
 @keyframes spin { to { transform: rotate(1turn); } }
 
 /* Your own opened post's Delete, at the row's trailing edge. */
@@ -286,11 +318,11 @@ button.end-act, .confirm button { height: 44px; }
 /* Activity that arrived since you last looked. */
 .fresh { background: var(--press); }
 
-.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: 448px; padding: 12px 16px; border-radius: var(--glass-card); background: var(--action); color: var(--action-ink); box-shadow: 0 8px 24px var(--shadow); z-index: 3; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(448px, calc(100vw - 32px)); padding: 8px 12px; border-radius: var(--card); background: var(--quiet); color: var(--ink); box-shadow: inset 0 0 0 1px var(--outline); z-index: 3; overflow-wrap: anywhere; }
 
 /* The code to scan. Always dark on light, whatever the theme: cameras read it that way. */
-.qr { width: var(--code); height: var(--code); padding: 24px; border-radius: var(--glass-card); background: #fdfbf7; }
-.qr svg { display: block; width: 100%; height: 100%; fill: #0a2f1d; }
+.qr { width: var(--code); height: var(--code); padding: 24px; box-shadow: 0 0 0 1px var(--line); border-radius: var(--card); background: #fff; }
+.qr svg { display: block; width: 100%; height: 100%; fill: #08090a; }
 .qr.small { width: var(--code-small); height: var(--code-small); padding: 12px; border-radius: var(--card); }
 
 /* A quieter button: Mute and Try Again on a member's page. */
@@ -302,28 +334,36 @@ button.end-act, .confirm button { height: 44px; }
 /* The join form starts higher on a phone, so its button stays above the keyboard. */
 @media (max-width: 639px) { .ob:has(.ob-form) { padding-top: 24px; } }
 @media (min-width: 640px) { .ob { padding: 32px; justify-content: center; } }
-.ob-mark .mark { width: 72px; height: 72px; border-radius: 22px; font-size: 40px; line-height: 72px; }
-.ob-disp { margin: 32px 0 0; font-size: 34px; line-height: 41px; font-weight: 600; letter-spacing: -0.8px; color: var(--ink); }
-.ob-det { text-wrap: balance; margin: 8px 0 0; font-size: 16px; line-height: 24px; color: var(--secondary); }
+.ob-mark .mark { width: 56px; height: 56px; border-radius: 14px; font-size: 28px; line-height: 56px; }
+/* A network's name can be 120 characters: two lines, then an ellipsis. */
+.ob-disp, .join-top h1, .join-step h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; max-width: 100%; }
+.ob-disp { margin: 24px 0 0; font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.6px; color: var(--ink); }
+.ob-det { text-wrap: balance; margin: 8px 0 0; font-size: 14px; line-height: 20px; color: var(--secondary); }
 .ob-form { width: 100%; margin-top: 32px; display: flex; flex-direction: column; }
-.ob-fld { width: 100%; height: 44px; border-radius: 12px; background: var(--quiet); padding: 0 16px; display: flex; align-items: center; gap: 4px; }
-.ob-fld:focus-within { outline: 2px solid var(--action); outline-offset: 2px; }
-.ob-fld .at { color: var(--secondary); font-size: 16px; line-height: 24px; }
-.ob-fld input { flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; outline: 0; background: transparent; font: 400 16px/24px Inter, -apple-system, system-ui, sans-serif; color: var(--ink); }
+.ob-fld { width: 100%; height: 40px; border-radius: var(--field); background: var(--paper); box-shadow: inset 0 0 0 1px var(--outline); padding: 0 12px; display: flex; align-items: center; gap: 4px; }
+.ob-fld:hover { box-shadow: inset 0 0 0 1px var(--tertiary); }
+.ob-fld:focus-within { outline: 2px solid var(--action-lit); outline-offset: 2px; }
+.ob-fld .at { color: var(--secondary); font-size: 14px; line-height: 20px; }
+.ob-fld input { flex: 1; min-width: 0; height: 40px; padding: 0; border: 0; outline: 0; background: transparent; font: 400 14px/20px Inter, -apple-system, system-ui, sans-serif; color: var(--ink); }
 .ob-fld .ok { color: var(--mention); display: flex; }
 .ob-meta { margin: 8px 0 0; font-size: 13px; line-height: 18px; color: var(--secondary); }
 .ob-step .ob-meta { margin-top: 0; }
 .ob-step { width: 100%; margin-top: 32px; display: flex; flex-direction: column; gap: 12px; }
-.ob-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--action); color: var(--action-ink); font: 600 16px/24px Inter, -apple-system, system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.ob-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 40px; padding: 0 16px; border: 0; border-radius: var(--control); background: var(--action); color: var(--action-ink); font: 600 14px/20px Inter, -apple-system, system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.ob-btn:hover:enabled, a.ob-btn:hover { background: color-mix(in srgb, var(--action), #000 12%); }
+.ob-btn:active:enabled { background: color-mix(in srgb, var(--action), #000 22%); }
+/* A button that only says a network's name ("Open Theatre © …") shortens it with an ellipsis, as the rail does. */
+.ob-btn:not(:has(svg)) { display: block; line-height: 40px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ob-btn:disabled { background: var(--quiet); color: var(--secondary); cursor: default; }
 .ob-btn.out { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--outline); }
 .ob-btn.quiet { background: transparent; color: var(--ink); }
+.ob-btn.out:hover:enabled, .ob-btn.quiet:hover:enabled { background: var(--press); }
 .ob-fn { width: 100%; margin: 0; text-align: center; font-size: 13px; line-height: 18px; color: var(--secondary); }
 .ob-fn.ob-err { color: var(--danger); }
 
 /* Polls: bars with faces and counts, composer option fields, and the who-voted sheet. */
 .poll { margin-top: 4px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.poll-bars { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.poll-bars { width: 100%; max-width: 80ch; display: flex; flex-direction: column; gap: 8px; }
 .poll-bar { position: relative; width: 100%; min-height: var(--poll-bar); padding: 8px 12px; border-radius: var(--card); display: flex; align-items: center; gap: 8px; text-align: left; overflow: hidden; }
 .poll-bar::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--outline); opacity: 0; pointer-events: none; transition: opacity var(--poll-outline) ease-out; z-index: 2; }
 .poll-bar.open::after { opacity: 1; }
@@ -331,6 +371,7 @@ button.end-act, .confirm button { height: 44px; }
 .poll-fill { position: absolute; inset: 0 auto 0 0; border-radius: var(--card); background: var(--quiet); transition: width var(--poll-fill) ease-out; }
 .post.picked .poll-fill { background: var(--press); }
 .poll-bar.mine .poll-fill { background: var(--outline); }
+.poll-bar:not(.mine):hover .poll-fill { background: var(--outline); }
 .poll-label { position: relative; z-index: 1; flex: 1; min-width: 0; font-size: var(--post); line-height: var(--post-line); overflow-wrap: anywhere; }
 .poll-count { position: relative; z-index: 1; flex: none; min-width: var(--poll-count); text-align: right; font-size: var(--post); line-height: var(--post-line); font-variant-numeric: tabular-nums; }
 .poll-bar.mine .poll-label, .poll-bar.mine .poll-count { font-weight: 600; }
@@ -346,13 +387,13 @@ button.poll-total:hover { text-decoration: underline; text-decoration-color: var
 @media (prefers-reduced-motion: reduce) { .poll-bar::after, .poll-fill { transition: none; } }
 
 /* Who-voted sheet: centered dialog over the app, matching FatlineStyle tokens. */
-.sheet-back { position: fixed; inset: 0; padding: 24px var(--gutter); background: rgb(0 0 0 / 0.48); display: flex; align-items: center; justify-content: center; z-index: 2; }
-.sheet { width: 100%; max-width: var(--sheet); max-height: 80vh; border-radius: var(--card); background: var(--paper); box-shadow: 0 8px 24px var(--shadow), inset 0 0 0 1px var(--line); display: flex; flex-direction: column; overflow: hidden; }
+.sheet-back { position: fixed; inset: 0; padding: 24px var(--gutter); background: var(--scrim); display: flex; align-items: center; justify-content: center; z-index: 2; }
+.sheet { width: 100%; max-width: var(--sheet); max-height: 80vh; border-radius: var(--card); background: var(--paper); box-shadow: inset 0 0 0 1px var(--outline); display: flex; flex-direction: column; overflow: hidden; }
 .sheet-body { padding: 8px var(--gutter) 24px; display: flex; flex-direction: column; gap: 16px; }
 .voters-group { display: flex; flex-direction: column; }
 .voters-head { padding: 8px 0 4px; display: flex; align-items: baseline; gap: 8px; }
 .voters-count { font-variant-numeric: tabular-nums; }
-.voter-row { min-height: 44px; display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; }
+.voter-row { min-height: 40px; display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; }
 .voter-sk { width: 112px; height: 14px; border-radius: 7px; background: var(--quiet); }
 
 /* Give the last 20px of Reply’s 64px slot to the heart. The count starts 4px after its icon
@@ -363,14 +404,14 @@ button.poll-total:hover { text-decoration: underline; text-decoration-color: var
 .voter-row .icon.filled { color: var(--action-lit); }
 
 /* Stories leave Home mounted, even when a narrow window needs the whole pane. */
-.rings { display: flex; align-items: center; gap: 4px; overflow-x: auto; padding: 16px 12px; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+.rings { display: flex; align-items: center; gap: 4px; overflow-x: auto; padding: 12px; border-bottom: 1px solid var(--line); scrollbar-width: none; }
 .story-ring { flex: none; display: grid; width: 68px; justify-items: center; gap: 4px; font-size: 12px; line-height: 16px; }
 .story-ring .clip { max-width: 68px; }
 .ring-face { display: block; position: relative; padding: 4px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--outline); }
 .ring-face .av { --avatar: 52px; }
 .no-story .ring-face { box-shadow: none; }
 .unseen-story .ring-face { box-shadow: inset 0 0 0 2px var(--mention); }
-.current .ring-face, .story-ring:hover .ring-face { box-shadow: inset 0 0 0 3px var(--ink); }
+.current .ring-face, .story-ring:hover .ring-face { box-shadow: inset 0 0 0 2px var(--ink); }
 .ring-face b { position: absolute; bottom: 0; right: 0; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--paper); background: var(--action); color: var(--action-ink); font-size: 16px; line-height: 20px; }
 /* Over the +, 4 past it on every side, and clear of the face's middle, which plays your story. */
 .story-own { flex: none; position: relative; }
@@ -379,20 +420,20 @@ button.poll-total:hover { text-decoration: underline; text-decoration-color: var
 .story-pane { padding: var(--gutter); }
 .story-frame { position: relative; isolation: isolate; overflow: hidden; flex: 1; background: var(--forest); color: var(--forest-ink); display: flex; flex-direction: column; border-radius: var(--card); }
 .story-art, .story-frame::before { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
-.story-frame::before { content: ""; z-index: -1; background: linear-gradient(#06180ecc, transparent 24%, transparent 40%, #020f08cc 82%, #020f08ed); }
+.story-frame::before { content: ""; z-index: -1; background: linear-gradient(#08090acc, transparent 24%, transparent 40%, #08090acc 82%, #08090aed); }
 .story-progress { display: flex; gap: 4px; margin: 16px 16px 0; }
 .story-progress span { flex: 1; background: #fff5; height: 3px; }
 .story-progress i { display: block; height: 100%; background: currentColor; }
 .story-frame header, .story-frame footer div, .story-frame footer form { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
 .story-frame header { padding: 8px var(--gutter); font-size: 14px; }
 .story-frame footer { flex: none; display: grid; gap: 8px; padding: var(--gutter); font-size: 14px; }
-.story-frame .tap, .story-action { background: #0004; border-radius: var(--glass-card); }
+.story-frame .tap, .story-action { background: #0004; border-radius: var(--control); }
 .story-action { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; gap: 8px; }
 .story-frame button:disabled { opacity: .45; cursor: default; }
 .story-frame button:hover:enabled { background: #fff3; }
-.story-frame input:not([hidden]) { flex: 1; width: 0; min-width: 0; border: 1px solid #fff9; padding: 0 16px; height: 44px; background: #0003; color: inherit; border-radius: var(--glass-card); font: inherit; }
+.story-frame input:not([hidden]) { flex: 1; width: 0; min-width: 0; border: 1px solid #fff9; padding: 0 16px; height: 44px; background: #0003; color: inherit; border-radius: var(--control); font: inherit; }
 .story-frame input::placeholder, .story-frame textarea::placeholder { color: #fffe; }
-.story-frame small { font-size: 13px; line-height: 20px; }
+.story-frame small { min-width: 0; font-size: 13px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .story-copy, .story-draft { margin: auto 0; padding: 16px; text-align: center; font-size: 24px; line-height: 32px; font-weight: 600; overflow-wrap: anywhere; overflow-y: auto; text-shadow: 0 1px 8px #000a; }
 .story-copy.with-photo { margin-bottom: 0; text-align: left; font-size: 22px; line-height: 28px; background: linear-gradient(transparent,#0005); }
 .story-draft { background: #0005; }
@@ -400,20 +441,19 @@ button.poll-total:hover { text-decoration: underline; text-decoration-color: var
 .story-views { position: absolute; inset: 0; background: var(--paper); color: var(--ink); padding: var(--gutter); }
 .story-views header { padding: 0; }
 @media (max-width: 980px) {
-  .pane:is(.story-pane, .member-pane, [aria-label="Post"], [aria-label="Profile"]) { position: fixed; inset: 0 0 0 auto; width: min(100%, var(--pane)); background: var(--paper); z-index: 2; box-shadow: 0 0 24px var(--shadow); }
+  .pane:is(.story-pane, .member-pane, [aria-label="Post"], [aria-label="Profile"]) { position: fixed; inset: 0 0 0 auto; width: min(100%, var(--pane)); background: var(--paper); z-index: 2; box-shadow: inset 1px 0 0 var(--line); }
 }
 
 .ob-mark .mark { margin: 0; }
 .ob-form .ob-meta { min-height: 24px; text-align: left; }
 .ob-quiet, .ob-help { min-height: 44px; display: grid; place-items: center; color: var(--secondary); font-size: 13px; }
-.ob-help { position: absolute; top: 16px; right: 16px; width: 44px; border-radius: 50%; background: var(--quiet); font-size: 20px; }
+.ob-help { position: absolute; top: 16px; right: 16px; width: 44px; border-radius: var(--control); background: var(--quiet); font-size: 20px; }
 .ob-code { margin-top: 32px; display: grid; justify-items: center; gap: 8px; }
 
 /* Web sign-in. The QR stays on white, including the light version of the network picture. */
 .sign-in { justify-content: center; padding: var(--gutter); }
 .sign-in .ob-col { max-width: var(--sign-in-width); }
 .sign-in .ob-disp { margin: 0; text-wrap: balance; }
-.sign-in .ob-btn:enabled:hover { background: var(--action-lit); }
 .sign-in .ob-code { width: 100%; gap: var(--gutter); }
 .sign-in .meta { order: -1; width: 100%; display: flex; align-items: center; gap: var(--gutter); font-size: 14px; line-height: var(--post-line); }
 .sign-in .meta::before, .sign-in .meta::after { content: ""; flex: 1; height: 1px; background: var(--line); }
@@ -421,28 +461,30 @@ button.poll-total:hover { text-decoration: underline; text-decoration-color: var
 .sign-in .qr img { position: absolute; width: var(--avatar); height: var(--avatar); border-radius: var(--sign-in-radius); background: var(--sign-in-white); box-shadow: 0 0 0 var(--sign-in-border) var(--sign-in-white); }
 .sign-in .qr img[hidden] { display: none; }
 @media (max-width: 360px) {
-  .sign-in .ob-disp { font-size: 28px; line-height: 34px; }
+  .sign-in .ob-disp { font-size: 24px; line-height: 30px; }
 }
-.ob-card { width: min(100%, var(--sheet)); border: 0; border-radius: var(--glass-card); padding: 0; background: var(--paper); color: var(--ink); }
+.ob-card { width: min(100%, var(--sheet)); border: 0; border-radius: var(--card); padding: 0; background: var(--paper); color: var(--ink); box-shadow: 0 0 0 1px var(--outline); }
 .ob-card > div { display: grid; gap: 16px; padding: 24px; }
-.ob-card::backdrop { background: rgb(0 0 0 / 0.32); }
-.ob-btn { height: auto; min-height: 44px; padding-block: 8px; overflow-wrap: anywhere; }
+.ob-card::backdrop { background: var(--scrim); }
+.ob-btn { min-height: 40px; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
-  .ob-card { margin: auto auto 0; max-width: 100%; border-radius: var(--glass-card) var(--glass-card) 0 0; }
+  .ob-card { margin: auto auto 0; max-width: 100%; border-radius: var(--card) var(--card) 0 0; }
 }
 .acts .bookmark { margin-left: auto; width: 44px; justify-content: flex-end; }
 .acts .confirm + .bookmark { margin-left: 0; }
-.undo { color: inherit; font-weight: 600; margin-left: 16px; }
+.undo { color: var(--action-lit); font-weight: 600; margin-left: 16px; }
 .find { padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .find label, .find > div, .find button, .motion span { display: flex; align-items: center; gap: 8px; }
-.find label { border-radius: var(--card); height: 44px; padding: 0 12px; background: var(--quiet); }
+.find label { border-radius: var(--control); height: 36px; padding: 0 12px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--outline); }
+.find label:focus-within { box-shadow: inset 0 0 0 1px var(--action-lit); }
 .find input { flex: 1; min-width: 0; border: none; background: transparent; font: inherit; color: inherit; }
 .find > div { margin-top: 8px; flex-wrap: wrap; }
-.find button, .find select { border: none; font: inherit; font-size: 14px; height: 36px; background: var(--quiet); color: inherit; border-radius: var(--glass-card); padding: 0 12px; max-width: 100%; }
-.find button[aria-pressed=true] { background: var(--action); color: var(--action-ink); }
+.find button, .find select { border: none; font: inherit; font-size: 13px; height: 28px; background: var(--quiet); box-shadow: inset 0 0 0 1px var(--line); color: inherit; border-radius: var(--control); padding: 0 10px; max-width: 100%; }
+.find button:hover, .find select:hover { background: var(--press); }
+.find button[aria-pressed=true] { background: var(--action); color: var(--action-ink); box-shadow: none; }
 .motion { position: relative; }
 .motion video { width: 100%; height: 100%; object-fit: cover; }
-.motion span { position: absolute; bottom: 8px; left: 8px; font-size: 12px; padding: 4px 8px; border-radius: var(--card); color: white; background: #071a19bb; }
+.motion span { position: absolute; bottom: 8px; left: 8px; font-size: 12px; padding: 4px 8px; border-radius: var(--control); color: white; background: #08090abb; }
 
 /* Member profile. The same quiet capsule sits on a full-height target for Mute and Unmute. */
 .member-history { --target: 44px; --underline: 3px; --profile-gap: 12px; overflow-wrap: anywhere; }
@@ -455,10 +497,11 @@ button.poll-total:hover { text-decoration: underline; text-decoration-color: var
 .member-meta button span { min-width: var(--activity-picture); }
 .member-tabs { gap: 0; box-shadow: inset 0 -1px var(--line); }
 .member-tabs button { flex: 1; color: var(--secondary); font-weight: 600; }
+.member-tabs button:hover { color: var(--ink); }
 .member-tabs button[aria-pressed=true] { color: var(--ink); }
 .member-tabs span { position: relative; }
 .member-tabs button[aria-pressed=true] span::after {
-  content: ""; position: absolute; inset: auto 0 calc(-1 * var(--profile-gap)); height: var(--underline); border-radius: var(--card); background: var(--action);
+  content: ""; position: absolute; inset: auto 0 calc(-1 * var(--profile-gap)); height: var(--underline); border-radius: 2px; background: var(--action);
 }
 .member-more { margin: auto; }
 
@@ -468,20 +511,20 @@ button.poll-total:hover { text-decoration: underline; text-decoration-color: var
 .join-top h1, .join-top p { text-box: trim-both cap alphabetic; }
 .join-page { width: 100%; max-width: 400px; min-height: 100vh; min-height: 100dvh; padding: 16px 0 15px; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .join-top { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; }
-.join-top .mark { width: 112px; height: 112px; margin: 0; border-radius: 34px; font-size: 56px; line-height: 112px; }
-.join-top h1 { margin: 24px 0 0; font-size: 40px; line-height: 48px; font-weight: 600; letter-spacing: -0.8px; }
-.join-top > p { margin: 24px 0 0; font-size: 20px; line-height: 28px; color: var(--secondary); text-wrap: balance; }
+.join-top .mark { width: 72px; height: 72px; margin: 0; border-radius: 18px; font-size: 36px; line-height: 72px; }
+.join-top h1 { margin: 24px 0 0; font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.6px; }
+.join-top > p { margin: 16px 0 0; font-size: 16px; line-height: 24px; color: var(--secondary); text-wrap: balance; }
 .join-top.done { justify-content: center; }
-.join-top.done .mark { width: 96px; height: 96px; border-radius: 29px; line-height: 96px; }
-.join-top.done h1 { margin-top: 24px; text-wrap: balance; font-size: 34px; line-height: 41px; }
-.join-top.done > .ob-det { margin-top: 16px; font-size: 16px; line-height: 20px; }
+.join-top.done .mark { width: 72px; height: 72px; border-radius: 18px; line-height: 72px; }
+.join-top.done h1 { margin-top: 24px; text-wrap: balance; font-size: 28px; line-height: 34px; }
+.join-top.done > .ob-det { margin-top: 16px; font-size: 14px; line-height: 20px; }
 /* JoinStep. The icon and title hang from one line and the main button stands on another, on every page of it,
    so nothing moves between them. Under the main button there's always room for one more. */
-.join-step { --h: 100dvh; position: relative; width: 100%; max-width: 400px; min-height: 100vh; min-height: var(--h); padding: max(16px, calc((var(--h) - 441px) / 2)) 0 24px; display: flex; flex-direction: column; overflow-wrap: anywhere; font-size: 16px; line-height: 24px; }
+.join-step { --h: 100dvh; position: relative; width: 100%; max-width: 400px; min-height: 100vh; min-height: var(--h); padding: max(16px, calc((var(--h) - 441px) / 2)) 0 24px; display: flex; flex-direction: column; overflow-wrap: anywhere; font-size: 14px; line-height: 20px; }
 .join-step .join-back { position: absolute; top: 16px; left: 0; }
 .join-step > header { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.join-step > header .mark { width: 96px; height: 96px; margin: 0; border-radius: 29px; }
-.join-step h1 { margin: 24px 0 0; font-size: 34px; line-height: 41px; font-weight: 600; letter-spacing: -0.8px; text-wrap: balance; }
+.join-step > header .mark { width: 72px; height: 72px; margin: 0; border-radius: 18px; }
+.join-step h1 { margin: 24px 0 0; font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.6px; text-wrap: balance; }
 .join-step > header .mark text { font: 600 58px Inter, -apple-system, system-ui, sans-serif; letter-spacing: -1px; }
 .join-mid { flex: 1; text-align: center; }
 .join-say { margin: 8px 0 0; text-wrap: balance; color: var(--secondary); }
@@ -492,7 +535,7 @@ button.poll-total:hover { text-decoration: underline; text-decoration-color: var
 .join-mid.field .join-about { margin-top: 8px; padding-bottom: 8px; }
 .join-say.ob-err, .join-line .ob-err { color: var(--danger); }
 .join-step > footer { width: 100%; min-height: 100px; display: flex; flex-direction: column; gap: 12px; }
-.join-step > footer button:not(.ob-btn) { min-height: 44px; padding: 0; border: 0; background: none; font: 400 16px/24px Inter, -apple-system, system-ui, sans-serif; color: var(--ink); cursor: pointer; }
+.join-step > footer button:not(.ob-btn) { min-height: 44px; padding: 0; border: 0; background: none; font: 400 14px/20px Inter, -apple-system, system-ui, sans-serif; color: var(--ink); cursor: pointer; }
 .ob.join:has(.typing) { justify-content: flex-start; }
 .join-step.typing { padding: 16px 0; transform: translateY(var(--top, 0px)); }
 .join-step.typing .join-about { visibility: hidden; height: 0; padding: 0; }
@@ -511,20 +554,21 @@ button.poll-total:hover { text-decoration: underline; text-decoration-color: var
 .join-line button { min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; }
 /* The two lines share the one line's 44 px, so the main button never moves. */
 .join-line p + p button { margin: -14px 0; }
-.join-back { width: 44px; height: 44px; margin: 0 0 0 -18px; padding: 0; border: 0; background: none; color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.join-back { width: 44px; height: 44px; margin: 0 0 0 -18px; padding: 0; border: 0; background: none; color: var(--secondary); display: grid; place-items: center; cursor: pointer; }
+.join-back:hover { color: var(--ink); }
 @media (max-width: 639px) and (min-height: 720px) { .ob.join { --part: 64px; } }
 @media (max-height: 640px) { .ob.join { --part: 32px; } }
-@media (max-height: 560px) { .ob.join { --part: 24px; } .join-top .mark { width: 96px; height: 96px; border-radius: 29px; font-size: 48px; line-height: 96px; } }
+@media (max-height: 560px) { .ob.join { --part: 24px; } .join-top .mark { width: 56px; height: 56px; border-radius: 14px; font-size: 28px; line-height: 56px; } }
 .how { gap: 0 !important; text-align: left; }
 .how header { display: flex; align-items: center; justify-content: space-between; }
-.how h2 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.4px; }
-.how-x { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: var(--quiet); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
-.how p { margin: 4px 0 0; font-size: 16px; line-height: 20px; color: var(--secondary); }
+.how h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -0.2px; }
+.how-x { width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--control); background: var(--quiet); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.how p { margin: 4px 0 0; font-size: 14px; line-height: 20px; color: var(--secondary); }
 .how section { margin-top: 24px; display: flex; gap: 12px; }
 .how section .icon { flex: none; }
-.how h3 { margin: 0; font-size: 16px; line-height: 20px; font-weight: 600; }
+.how h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
 .how section p { margin-top: 8px; }
-.how footer { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--outline); font-size: 16px; line-height: 20px; color: var(--secondary); }
+.how footer { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--outline); font-size: 14px; line-height: 20px; color: var(--secondary); }
 @media (min-width: 640px) {
   .join-page { min-height: 0; padding: 0; }
   .join-top { flex: none; }
