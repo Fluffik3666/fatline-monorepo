@@ -486,7 +486,7 @@ async function settingsPage(context: Context, csrf: string): Promise<Page> {
     title: "Settings",
     here: "settings",
     body: `<section><form id="network" method="post" action="/admin/settings">${csrfField(csrf)}</form><div class="list">
-      <div class="row set stack"><div class="grow"><label for="name">Name</label></div><input type="text" id="name" name="name" maxlength="64" value="${escape(current.name === context.host ? "" : current.name)}" placeholder="${escape(context.host)}" ${network}></div>
+      <div class="row set stack"><div class="grow"><label for="name">Name</label></div><input type="text" id="name" name="name" maxlength="240" value="${escape(current.name === context.host ? "" : current.name)}" placeholder="${escape(context.host)}" ${network}></div>
       ${picture}
       ${pick("retention", "Keep posts", "Shorter deletes older posts for good.", [["forever", "Forever"], ["30 days", "30 days"], ["14 days", "14 days"]], current.retention)}
       ${flip("stories", "Stories", "Pictures and lines that go after a day.", current.stories)}

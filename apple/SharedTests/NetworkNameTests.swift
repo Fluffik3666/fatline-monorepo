@@ -24,7 +24,7 @@ final class NetworkNameTests: XCTestCase {
     }
 
     func testHiddenOrReversedOrLongNamesShowTheHost() {
-        for name in ["Harbor\u{200B} Crew", "\u{202E}werC robraH", "Harbor Crew\u{2066}", "\u{3164}", "", "   ", String(repeating: "a", count: 65)] {
+        for name in ["Harbor\u{200B} Crew", "\u{202E}werC robraH", "Harbor Crew\u{2066}", "\u{3164}", "", "   ", String(repeating: "a", count: 121)] {
             XCTAssertNil(NetworkMembership.acceptedName(name, host: "evil.example.net", others: []), name.debugDescription)
         }
     }
@@ -46,5 +46,10 @@ final class NetworkNameTests: XCTestCase {
         let grounds: [String: UInt32] = ["Porch": 0x1B3F66, "9 Elms": 0x6E4310, "Émile’s café": 0x8F3A22, "  the Lounge ": 0x4E2550,
                                          "🏡 Home": 0x1B3F66, "demo": 0x4E2550, "Pine Street": 0x4E2550, "ash": 0x2F3170]
         for (name, ground) in grounds { XCTAssertEqual(NetworkDoorway.colors(for: name).ground, ground, name) }
+    }
+
+    func testALongNameWithSymbolsAndEmojiIsKept() {
+        let name = "Theatre © Electronics © Coffee © Progging © 3D printing © Plenssszzz © Life © Hacking ✈️🚀💻🖥️☄️"
+        XCTAssertEqual(NetworkMembership.acceptedName(name, host: "pine.example", others: []), name)
     }
 }

@@ -92,11 +92,11 @@ struct NetworkMembership: Codable, Hashable, Identifiable, Sendable {
     /// The name with the host beside it, for menus and Settings, so a network can't pass for another.
     var label: String { name.map { "\($0) · \(host)" } ?? host }
 
-    /// The name a network gives itself, if the app shows it: at most 64 characters, nothing hidden or
+    /// The name a network gives itself, if the app shows it: at most 120 characters, nothing hidden or
     /// reversed, and not "Fatline", an address, or another network's name or address, so one
     /// network can't pass for another. Otherwise the app shows the host.
     static func acceptedName(_ given: String?, host: String, others: [NetworkMembership]) -> String? {
-        guard let name = given?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty, name.count <= 64,
+        guard let name = given?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty, name.count <= 120,
               !name.unicodeScalars.contains(where: hides) else { return nil }
         // Something like "net.example.com" reads as an address.
         if !name.contains(" "), name.contains("."), name.lowercased() != host { return nil }
