@@ -321,13 +321,15 @@ struct DrawerTabRow: View {
     let activityCount: Int
     /// How many others are in the Lobby (`NetworkLobby.othersHere`): Chat's dot shows while it's more than 0.
     let chatHere: Int
+    /// Messages in chats not read yet, which show the same dot.
+    var chatUnread = 0
     let pick: (FatlineTab) -> Void
 
     /// Chat's dot: 10 across, ringed in paper, its middle 3 past the bubble's right edge and 3.5 above its
     /// top. The offset is from the corner of the symbol's 24-point box.
     private static let chatDot: CGFloat = 10
     private static let chatDotOut = CGSize(width: 7, height: -6)
-    private var showsChatDot: Bool { chatHere > 0 && current != .chat && tabs.contains(.chat) }
+    private var showsChatDot: Bool { (chatHere > 0 || chatUnread > 0) && current != .chat && tabs.contains(.chat) }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The finger on the row, nil at rest.
@@ -522,7 +524,8 @@ struct DrawerTabRow: View {
                     Color.clear.frame(width: Self.step, height: FatlineStyle.drawerTabRow)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(tab == .chat && showsChatDot ? "Chat, \(chatHere) in the Lobby" : Self.title(tab))
+                .accessibilityLabel(tab == .chat && showsChatDot
+                                        ? (chatUnread > 0 ? "Chat, \(chatUnread) unread" : "Chat, \(chatHere) in the Lobby") : Self.title(tab))
                 .accessibilityValue(tab == .activity && activityCount > 0 ? "\(activityCount) new" : "")
                 .accessibilityAddTraits(tab == current ? .isSelected : [])
                 .accessibilityIdentifier("tab-\(Self.title(tab).lowercased())")

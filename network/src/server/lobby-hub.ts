@@ -23,7 +23,8 @@ export class LobbyHub extends DurableObject<Env> {
     const parameters = new URL(request.url).searchParams;
     const fid = Number(parameters.get("fid"));
     const until = Number(parameters.get("until"));
-    const scope: Scope = parameters.get("scope") === "feed" ? "feed" : "lobby";
+    const asked = parameters.get("scope");
+    const scope: Scope = asked === "feed" || asked === "chats" ? asked : "lobby";
     if (!Number.isSafeInteger(fid) || !Number.isSafeInteger(until)) return new Response(null, { status: 400 });
     const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     this.ctx.acceptWebSocket(server);
@@ -34,9 +35,12 @@ export class LobbyHub extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  /** A line was said (lobby.ts) or the feed changed (messages.ts): tell sockets on that scope to read. */
-  async poke(scope: Scope = "lobby") {
-    this.tell(scope);
+  /**
+   * A line was said (lobby.ts), the feed changed (messages.ts), or a chat has a message (chats.ts): tell
+   * sockets on that scope to read. With `fids`, only theirs: nobody else learns that a chat is going on.
+   */
+  async poke(scope: Scope = "lobby", fids?: number[]) {
+    this.tell(scope, undefined, undefined, fids);
   }
 
   /** Apps only send "ping", which the auto-response answers; anything else is ignored. */
@@ -65,7 +69,7 @@ export class LobbyHub extends DurableObject<Env> {
     }
     if (code === TIME_UP) return;
     const { fid, scope } = socket.deserializeAttachment() as Attached;
-    if (scope === "feed") return;
+    if (scope === "feed" || scope === "chats") return;
     const open = this.ctx.getWebSockets().filter((other) => {
       if (other === socket || other.readyState !== WebSocket.OPEN) return false;
       return ((other.deserializeAttachment() as Attached).scope ?? "lobby") === "lobby";
@@ -75,14 +79,14 @@ export class LobbyHub extends DurableObject<Env> {
     this.tell("lobby", undefined, open);
   }
 
-  /** Says "new" to every open socket on `scope` but `except`, and closes those whose time is up. */
-  private tell(scope: Scope, except?: WebSocket, sockets = this.ctx.getWebSockets()) {
+  /** Says "new" to every open socket on `scope` but `except`, of `fids` alone when given, and closes those whose time is up. */
+  private tell(scope: Scope, except?: WebSocket, sockets = this.ctx.getWebSockets(), fids?: number[]) {
     const now = Math.floor(Date.now() / 1000);
     for (const socket of sockets) {
       if (socket === except) continue;
       try {
         const attached = socket.deserializeAttachment() as Attached;
-        if ((attached.scope ?? "lobby") !== scope) continue;
+        if ((attached.scope ?? "lobby") !== scope || (fids && !fids.includes(attached.fid))) continue;
         if (attached.until <= now) socket.close(TIME_UP, "Again");
         else socket.send("new");
       } catch {
@@ -92,7 +96,7 @@ export class LobbyHub extends DurableObject<Env> {
   }
 }
 
-type Scope = "lobby" | "feed";
+type Scope = "lobby" | "feed" | "chats";
 
 /** What each socket keeps through hibernation. */
 interface Attached {

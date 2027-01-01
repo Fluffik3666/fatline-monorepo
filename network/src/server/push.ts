@@ -53,6 +53,8 @@ export interface PushChoices {
   lobby: boolean;
   /** Whether the app can show that a new device signed in as the member. */
   devices: boolean;
+  /** Whether the app can show that a chat has a message. */
+  chats: boolean;
 }
 
 /** A relay as the server compares them: an http(s) URL with no query, fragment, or trailing slash. */
@@ -107,16 +109,16 @@ function zoneField(value: unknown): string | undefined {
  */
 export function targetStatements(context: Context, fid: number, networkKey: string, push: PushTarget, choices?: PushChoices): D1PreparedStatement[] {
   const db = context.db;
-  const chosen = choices ? ", level = excluded.level, requests = excluded.requests, reports = excluded.reports, lobby = excluded.lobby, devices = excluded.devices" : "";
+  const chosen = choices ? ", level = excluded.level, requests = excluded.requests, reports = excluded.reports, lobby = excluded.lobby, devices = excluded.devices, chats = excluded.chats" : "";
   return [
     db.prepare("DELETE FROM push_targets WHERE handle = ?1 AND relay = ?2 AND network_key != ?3 AND fid = ?4").bind(push.handle, push.relay, networkKey, fid),
-    db.prepare(`INSERT INTO push_targets (network_key, fid, relay, handle, key, level, requests, reports, added, tz, digest_slot, lobby, devices)
-        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, COALESCE(?10, 'UTC'), ?9, ?11, ?12
+    db.prepare(`INSERT INTO push_targets (network_key, fid, relay, handle, key, level, requests, reports, added, tz, digest_slot, lobby, devices, chats)
+        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, COALESCE(?10, 'UTC'), ?9, ?11, ?12, ?13
         WHERE EXISTS (SELECT 1 FROM network_keys WHERE key = ?1 AND fid = ?2 AND revoked IS NULL)
         ON CONFLICT (network_key) DO UPDATE SET relay = excluded.relay, handle = excluded.handle, key = excluded.key,
           tz = COALESCE(?10, push_targets.tz)${chosen}`)
       .bind(networkKey, fid, push.relay, push.handle, push.key, choices?.level ?? "digest", choices?.requests === false ? 0 : 1,
-        choices?.reports === false ? 0 : 1, context.now, push.tz ?? null, choices?.lobby ? 1 : 0, choices?.devices ? 1 : 0),
+        choices?.reports === false ? 0 : 1, context.now, push.tz ?? null, choices?.lobby ? 1 : 0, choices?.devices ? 1 : 0, choices?.chats ? 1 : 0),
   ];
 }
 
@@ -132,6 +134,8 @@ export async function setPush(context: Context, viewer: Viewer, request: Request
     lobby: booleanField(body.lobby, "lobby") ?? false,
     // The same for the `device` note.
     devices: booleanField(body.devices, "devices") ?? false,
+    // And the `chat` note.
+    chats: booleanField(body.chats, "chats") ?? false,
   };
   await context.db.batch(targetStatements(context, viewer.fid, viewer.networkKey, push, choices));
   return noContent();
@@ -519,6 +523,16 @@ export function notifyNewDevice(context: Context, fid: number) {
     const targets = await select(context, PUSH_SQL.newDevice, fid);
     if (!targets.length) return;
     const note = plain("device", fid, await username(context, fid));
+    await deliver(context, targets.map((target) => ({ target, note })));
+  });
+}
+
+/** A message in an end-to-end encrypted chat: its other members hear who sent it, which is all this network knows. */
+export function notifyChat(context: Context, fid: number, others: number[]) {
+  later(context, "chat", async () => {
+    const targets = await select(context, PUSH_SQL.chat, JSON.stringify(others), fid);
+    if (!targets.length) return;
+    const note: Note = { ...plain("chat", fid, await username(context, fid)), ...(others.length > 1 ? { group: true } : {}), ...(await noteLinks(context)(fid)) };
     await deliver(context, targets.map((target) => ({ target, note })));
   });
 }

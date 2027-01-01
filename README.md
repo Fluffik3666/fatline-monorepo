@@ -2,7 +2,7 @@
 
 A private network in a box: a small social network on a server of your own, for people you know. Everyone in one can read everyone else, and nobody outside can read anything. It's invite only, and a network you host keeps its own usernames and sign-ins.
 
-Each network serves its own web app, for computers. There's also an iPhone app, for iOS 27 or later. **The copy of it on TestFlight only opens networks Fatline has approved,** so for a network of your own, use the web app or build your own copy. There's no Android app.
+Each network serves its own web app, for computers. There's also an iPhone app, for iOS 26.2 or later. **The copy of it on TestFlight only opens networks Fatline has approved,** so for a network of your own, use the web app or build your own copy. There's no Android app.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.webp">
@@ -25,6 +25,7 @@ Each network serves its own web app, for computers. There's also an iPhone app, 
 - **A new phone or browser:** your passkey lets it in, or a device that's signed in approves it. Lost everything? The admin sends a welcome-back link, good once.
 - **Posts** have replies, likes, mentions, quotes, pictures and stories. They stay on the network, and each network says how long it keeps them.
 - **Pictures:** upload your own, or keep the one made from your username.
+- **Chats,** on iPhone, between two people or up to 16, with replies, reactions and unsend. They're end-to-end encrypted: whoever runs the network can see who wrote to whom and when, and never what ([Chats](docs/NETWORK.md#chats)).
 - **Notifications,** on iPhone: new posts, replies, mentions, and for the admin, reports. Each note is sealed for one device with a key that device made, and passes to Apple through a relay run by whoever built the app, which can't read it; the iPhone writes the words. The [Notifications section](docs/NETWORK.md#notifications) of the spec has the details.
 
 [docs/NETWORK.md](docs/NETWORK.md) is the spec, written so anyone can build a client or a server against it, and [`network`](network) is a server that follows it. To set up your own, give a coding agent [this guide](network/SETUP.md).
@@ -58,7 +59,7 @@ Each device makes its own key for each network, and signs every post with it. On
 
 ## What a network can do
 
-Whoever runs a network's server can read everything posted there, and decides who gets in.
+Whoever runs a network's server can read everything posted there, and decides who gets in. Chats are the exception: they're end-to-end encrypted.
 
 The iPhone app checks every post's signature, and that the key that signed it was approved for that network by a device the network let in. Past that, it takes the network's word: a dishonest server could let in a device under a member's name and post as them, and the app can't tell those posts apart from real ones. Signatures don't cover link previews, the bytes of pictures, counts, likes, or usernames. [What the admin can and can't do](docs/NETWORK.md#what-the-admin-can-and-cant-do) has the details.
 

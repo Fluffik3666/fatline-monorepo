@@ -98,6 +98,8 @@ struct PushTap: Equatable, Hashable, Sendable {
         case manage
         /// The Lobby: the Chat tab.
         case lobby
+        /// The Chat tab, where the newest chat is first.
+        case chats
     }
 
     /// The plan's table: a reply opens the post with that reply lit, a mention the post it's in, a new
@@ -119,6 +121,8 @@ struct PushTap: Equatable, Hashable, Sendable {
             return .activity
         case .lobby:
             return .lobby
+        case .chat:
+            return .chats
         }
     }
 

@@ -293,10 +293,14 @@ export async function typing(context: Context, viewer: Viewer) {
  */
 export async function live(context: Context, viewer: Viewer, request: Request) {
   await requireLobby(context);
+  return openSocket(context, viewer, request, new URL(request.url).searchParams.get("scope") === "feed" ? "feed" : "lobby");
+}
+
+/** A socket at the hub for `viewer`, on `scope`. Chats use it too, whether or not the Lobby is on (chats.ts). */
+export function openSocket(context: Context, viewer: Viewer, request: Request, scope: "lobby" | "feed" | "chats") {
   const hub = context.env.LOBBY_HUB;
   if (!hub) throw notFound();
   if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") throw new HttpError(426, "Ask for a WebSocket.");
-  const scope = new URL(request.url).searchParams.get("scope") === "feed" ? "feed" : "lobby";
   const address = `https://lobby/live?fid=${viewer.fid}&until=${context.now + LIVE_SECONDS}&scope=${scope}`;
   return hub.get(hub.idFromName("lobby")).fetch(address, { headers: { upgrade: "websocket" } });
 }
@@ -318,6 +322,17 @@ export async function pokeFeed(context: Context) {
   if (!hub) return;
   try {
     await hub.get(hub.idFromName("lobby")).poke("feed");
+  } catch (error) {
+    console.error(error);
+  }
+}
+
+/** Tells these members' open apps that a chat of theirs has a message. Quiet when it fails: apps still poll. */
+export async function pokeChats(context: Context, fids: number[]) {
+  const hub = context.env.LOBBY_HUB;
+  if (!hub) return;
+  try {
+    await hub.get(hub.idFromName("lobby")).poke("chats", fids);
   } catch (error) {
     console.error(error);
   }

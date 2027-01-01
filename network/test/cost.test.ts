@@ -347,6 +347,7 @@ const ALLOWED_SCANS: { table: string; statement: RegExp; why: string }[] = [
   { table: "daily_counts", statement: /^DELETE FROM daily_counts WHERE day/, why: "hourly; 30 days of reads, which an index on day would walk too" },
   { table: "removed", statement: /^DELETE FROM removed WHERE removed/, why: "hourly; two days of deletes" },
   { table: "lobby_alerts", statement: /^DELETE FROM lobby_alerts WHERE sent/, why: "hourly; a row a member told of the Lobby in the last hour or so" },
+  { table: "chat_keys", statement: /^DELETE FROM chat_keys WHERE NOT EXISTS/, why: "hourly; a row a device, ten a member at most" },
   { table: "posts", statement: /^SELECT 1 FROM posts WHERE story = 1 AND deleted IS NULL LIMIT 1$/,
     why: "hourly; posts_live_stories, stopped at its first entry" },
 ];

@@ -304,6 +304,10 @@ final class NetworkModel {
     /// Detached rooms live only while a send or retry is outstanding. Never persist chat on disk.
     @ObservationIgnored private var pendingLobbies: [String: NetworkLobbyRoom] = [:]
     private(set) var lobby = NetworkLobbyRoom()
+    /// The selected network's end-to-end encrypted chats, once it says it takes them or this device has some.
+    private(set) var chats: NetworkChats?
+    /// Whether chats show here.
+    var showsChats: Bool { chats != nil }
     /// The selected network's live stories by person, as it last sent them, each checked against its
     /// author's signature. Empty where stories don't show.
     private(set) var stories: [NetworkStoryPerson] = []
@@ -421,6 +425,7 @@ final class NetworkModel {
         }
         #endif
         sharesSessions = true
+        openChats(offered: false)
         syncShareDestinations(initial: true)
         let keptStarted = ContinuousClock.now
         takeKept(selectedHost)
@@ -497,6 +502,7 @@ final class NetworkModel {
         maxPictures = nil
         maxCharacters = nil
         feedback = false
+        openChats(offered: false)
         lobbyOn = false
         lobbyLiveOn = false
         pollsOn = false
@@ -1384,6 +1390,7 @@ final class NetworkModel {
             if slow { slowReadAt = .now }
             let storiesChanged = info.map { storiesOn != ($0.stories == true) } ?? false
             if storiesChanged { storiesOn.toggle() }
+            if let info { openChats(offered: info.chats == true) }
             if let info, lobbyOn != (info.lobby == true) { lobbyOn = info.lobby == true }
             if let info, lobbyLiveOn != (info.lobbyLive == true) { lobbyLiveOn = info.lobbyLive == true }
             if let info { memberPostsOn = info.memberPosts == true }
@@ -2924,6 +2931,34 @@ final class NetworkModel {
         }
     }
 
+    /// Opens the selected network's chats: kept ones at once, and a first time when the network offers them. Only
+    /// where the Keychain is this app's own, so tests that count requests never make a key.
+    private func openChats(offered: Bool) {
+        guard let membership = selected, membership.status == .approved, sharesSessions, NetworkStories.available else {
+            if chats != nil { chats = nil }
+            return
+        }
+        if let chats, chats.isFor(membership) { return }
+        let kept = ChatStore(membership: membership)
+        chats = offered || kept.exists ? NetworkChats(membership: membership, store: kept) { [weak self] work in
+            guard let self else { throw CancellationError() }
+            try await self.signedIn(membership.host, work)
+        } : nil
+    }
+
+    /// Keeps chats read while the app is in front: at once, whenever the network's socket says "new", and
+    /// every 30 seconds without one. Ends when the task is cancelled.
+    func keepChatsFresh() async {
+        while !Task.isCancelled {
+            guard let chats, let host = selectedHost else { return }
+            await chats.refresh()
+            await holdLive(host, scope: "chats", heard: { await chats.refresh() }, pinged: {})
+            guard !Task.isCancelled else { return }
+            await chats.refresh()
+            try? await Task.sleep(for: NetworkLobby.barPoll)
+        }
+    }
+
     /// Coalesces `"new"` signals from the feed hub so a burst of posts triggers at most one trailing refresh.
     private func refreshFromFeedSignal() async {
         guard !feedSignalRefreshing else {
@@ -3428,7 +3463,10 @@ final class NetworkModel {
     /// Ends every session and forgets local memberships. The networks still list this device.
     func forgetEverything() {
         if let push { Task { await pushWork { _ in await push.stopAll() } } }
-        for membership in memberships { networkGone?(membership.host) }
+        for membership in memberships {
+            networkGone?(membership.host)
+            ChatStore.forget(membership.host)
+        }
         Self.endSessions(memberships)
         Self.forgetAll()
         appliedFeeds.removeAll()
@@ -3447,6 +3485,7 @@ final class NetworkModel {
         try? NetworkKeychain.memberships.remove()
         NetworkCheckedKeys.shared.forgetAll()
         KeptNetwork.shared.forgetAll()
+        ChatStore.forgetAll()
         forgetPictures()
         ThumbHash.clearCache()
         NetworkDrafts.forgetAll()
@@ -3521,6 +3560,7 @@ final class NetworkModel {
         if sharesSessions { try? NetworkKeychain.memberships.save(memberships) }
         forgetSeen(host)
         KeptNetwork.shared.forget(host)
+        ChatStore.forget(host)
         NetworkDrafts.forget(host)
         if selectedHost == host { select((opened.first ?? memberships.first)?.host) }
     }

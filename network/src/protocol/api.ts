@@ -148,6 +148,52 @@ export interface PushSettings extends PushTarget {
   lobby?: boolean;
   /** Whether the app can show a `device` note, that a new device signed in: off unless `true`. */
   devices?: boolean;
+  /** Whether the app can show a `chat` note, that a chat has a message, which says none of it: off unless `true`. */
+  chats?: boolean;
+}
+
+/** One device that can read chats, in `GET /chats/keys`. Apps check both signatures (docs/NETWORK.md, Chats). */
+export interface ChatDevice {
+  /** Its network key. */
+  key: string;
+  /** The device key that approved it, and that approval. */
+  deviceKey: string;
+  approved: number;
+  approval: string;
+  /** What messages for it are sealed for, base64url, and the network key's signature of it. */
+  chat: string;
+  issued: number;
+  signature: string;
+}
+
+export interface ChatKeys {
+  members: { fid: number; username: string; devices: ChatDevice[] }[];
+}
+
+/** A sealed message, as `GET /chats/messages` answers it to one device. */
+export interface ChatMessage {
+  /** Its place among everything this network has taken. */
+  seq: number;
+  chat: string;
+  /** Everyone in the chat, which hash to `chat`. */
+  members: number[];
+  id: string;
+  fid: number;
+  key: string;
+  time: number;
+  secret: string;
+  body: string;
+  signature: string;
+  /** How `key` was approved. */
+  sender: { deviceKey: string; approved: number; approval: string };
+  /** The secret, sealed for the device asking. */
+  wrap: string;
+}
+
+export interface ChatMessages {
+  messages: ChatMessage[];
+  /** Ask again with `after` the last one's `seq`. */
+  more: boolean;
 }
 
 /** `POST /me/push/test`: what the relay said of the test note. */
@@ -317,6 +363,8 @@ export interface NetworkInfo {
   lobbyLive?: true;
   /** Set too where the network sends Lobby alerts, `lobby` in PUT /me/push. */
   lobbyAlerts?: true;
+  /** End-to-end encrypted chats (docs/NETWORK.md, Chats). Every network says so. */
+  chats?: true;
   /** Browsers can sign in here. Every network says so. */
   web?: true;
   /** Set only by a network that keeps what its members choose to send for improving the app (DIAGNOSTICS=on). */

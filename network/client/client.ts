@@ -1,9 +1,11 @@
 import type {
-  Account, AccountOptions, ActivityPage, AppError, FeedPage, JoinRequest, JoinStatus, KeyApproval, Member, MyKey, NetworkInfo, Passkey, PasskeyMakeOptions, PasskeyUseOptions, ProfileChange, PushSettings,
+  Account, AccountOptions, ActivityPage, AppError, ChatKeys, ChatMessages, FeedPage, JoinRequest, JoinStatus, KeyApproval, Member, MyKey, NetworkInfo, Passkey, PasskeyMakeOptions, PasskeyUseOptions, ProfileChange, PushSettings,
   Lobby, LobbyLine, PushTarget, SentPreview, Session, SessionRequest, Stories,
   PostLikers, PostVoters, StoryViews, TestPushResult, Thread, ThreadsPage, UploadedImage,
 } from "../src/protocol/api.ts";
 import { deviceText, networkOrigin } from "../src/protocol/approvals.ts";
+import { base64url } from "../src/protocol/base64url.ts";
+import { chatID, chatKeyText, chatMessageText } from "../src/protocol/chats.ts";
 import { makeLike, makePoll, makePost, makeRemoval, makeStory, makeUnlike, makeVote } from "../src/protocol/messages.ts";
 import type { Draft, PollDraft, PostRef, SignedMessage, StoryDraft } from "../src/protocol/messages.ts";
 import { fromHex, toHex } from "../src/protocol/protobuf.ts";
@@ -308,6 +310,43 @@ export class NetworkClient {
     const address = `${networkOrigin(this.host).replace(/^http/, "ws")}/api/v1/lobby/live${query}`;
     const init = { headers: { authorization: `Bearer ${this.membership.token}` } };
     return new WebSocket(address, init as unknown as string[]);
+  }
+
+  /** Publishes the key this device's chats are sealed for. */
+  async setChatKey(publicKey: Uint8Array, issued = Math.floor(this.now().getTime() / 1000)) {
+    const { networkKey } = this.membership;
+    const signature = networkKey.signText(chatKeyText(this.host, this.fid, toHex(networkKey.publicKey), publicKey, issued));
+    await this.request("PUT", "/chats/key", { json: { chat: base64url(publicKey), issued, signature } });
+  }
+
+  chatKeys(fids: number[]) {
+    return this.request<ChatKeys>("GET", `/chats/keys?fids=${fids.join(",")}`);
+  }
+
+  chatMessages(after = 0) {
+    return this.request<ChatMessages>("GET", `/chats/messages?after=${after}`);
+  }
+
+  /**
+   * A chat message, signed as the apps sign one. It's given its sealed parts: this client has no HPKE, and
+   * the network can't tell. The iPhone app's tests open real ones (ChatCryptoTests).
+   */
+  sendChat(members: number[], sealed: { id: string; secret: string; body: Uint8Array; wraps: Record<string, string> },
+    change: { time?: number; quiet?: boolean; signature?: string } = {}) {
+    const { networkKey } = this.membership;
+    const time = change.time ?? Math.floor(this.now().getTime() / 1000);
+    const header = { chat: chatID(this.host, members), id: sealed.id, fid: this.fid, key: toHex(networkKey.publicKey), time, secret: sealed.secret };
+    return this.request<{ seq: number }>("POST", "/chats/messages", { json: {
+      members, id: sealed.id, time, secret: sealed.secret, body: base64url(sealed.body), wraps: sealed.wraps,
+      signature: change.signature ?? networkKey.signText(chatMessageText(this.host, header, sealed.body)),
+      ...(change.quiet ? { quiet: true } : {}),
+    } });
+  }
+
+  /** GET /chats/live: a WebSocket that says "new" when a chat of this person's has a message. */
+  chatsLive(): WebSocket {
+    const init = { headers: { authorization: `Bearer ${this.membership.token}` } };
+    return new WebSocket(`${networkOrigin(this.host).replace(/^http/, "ws")}/api/v1/chats/live`, init as unknown as string[]);
   }
 
   /** Marks a story watched. */

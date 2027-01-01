@@ -133,6 +133,15 @@ final class PushNoteTests: XCTestCase {
                        "Pine Street’s Lobby")
     }
 
+    func testAChatsNoteSaysWhoAndNeverWhat() throws {
+        let note = { (group: String) in
+            try PushNote(json: Data(#"{"v":1,"kind":"chat","fid":3,"username":"mika","text":"never shown","pictures":0,"post":null,"thread":null\#(group)}"#.utf8))
+        }
+        XCTAssertEqual(try note("").words(network: "Pine Street"), .init(title: "mika", subtitle: "Pine Street", body: "Sent you a message"))
+        XCTAssertEqual(try note(#","group":true"#).words(network: "Pine Street").body, "Sent a message to a group")
+        XCTAssertEqual(PushTap(host: "pine.example", kind: .chat, post: nil, thread: nil, count: 1).target, .chats)
+    }
+
     func testPicturesWithoutText() throws {
         XCTAssertEqual(try body("\"kind\":\"post\",\"fid\":2,\"username\":\"mika\",\"text\":\"\",\"pictures\":1"), "Posted a picture")
         XCTAssertEqual(try body("\"kind\":\"post\",\"fid\":2,\"username\":\"mika\",\"text\":\"\",\"pictures\":2"), "Posted 2 pictures")

@@ -128,6 +128,8 @@ export const PUSH_SQL = {
     RETURNING fid`,
   /** The devices that chose Lobby alerts of the members in `?1`, a JSON array, as `lobbyClaim` answered them. */
   lobby: `SELECT ${TARGET} FROM push_targets t WHERE t.fid IN (SELECT value FROM json_each(?1)) AND t.lobby = 1 AND ${LIVE}`,
+  /** A message by `?2` in a chat, for the devices of its members in `?1`, a JSON array, whose app can say so. */
+  chat: `SELECT ${TARGET} FROM push_targets t WHERE t.fid IN (SELECT value FROM json_each(?1)) AND t.chats = 1 AND ${NOT_MUTING} AND ${LIVE}`,
   username: "SELECT username FROM members WHERE fid = ?",
   /** A member's picture: their own, or else the one an older deploy copied in, which nothing writes now (store.ts, MemberRow). */
   face: "SELECT COALESCE(avatar_media, farcaster_media) AS media FROM members WHERE fid = ?",

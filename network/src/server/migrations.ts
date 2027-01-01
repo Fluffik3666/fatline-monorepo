@@ -472,6 +472,25 @@ export const MIGRATIONS: string[][] = [
   ],
   // 62: whether a device's app can show a `device` note (push.ts, notifyNewDevice).
   ["ALTER TABLE push_targets ADD COLUMN devices INTEGER NOT NULL DEFAULT 0"],
+  // 63: Chats (chats.ts), end-to-end encrypted. `chat_keys` is the public key each device's messages are
+  // sealed for. `chats` is who's in each, as a JSON array; its ID is their hash. A message's `body` is
+  // sealed, and `wraps` its secret sealed for each device, by network key: nothing here opens either.
+  // `sender` is how the key that signed it was approved, kept because the key itself may go.
+  [
+    "CREATE TABLE chat_keys (key TEXT PRIMARY KEY, fid INTEGER NOT NULL, public TEXT NOT NULL, issued INTEGER NOT NULL, signature TEXT NOT NULL)",
+    "CREATE INDEX chat_keys_by_fid ON chat_keys (fid)",
+    "CREATE TABLE chats (id TEXT PRIMARY KEY, members TEXT NOT NULL, created INTEGER NOT NULL)",
+    "CREATE TABLE chat_members (fid INTEGER NOT NULL, chat TEXT NOT NULL, PRIMARY KEY (fid, chat)) WITHOUT ROWID",
+    `CREATE TABLE chat_messages (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT NOT NULL, id TEXT NOT NULL, fid INTEGER NOT NULL, key TEXT NOT NULL,
+      time INTEGER NOT NULL, added INTEGER NOT NULL, secret TEXT NOT NULL, body TEXT NOT NULL, signature TEXT NOT NULL,
+      sender TEXT NOT NULL, wraps TEXT NOT NULL)`,
+    "CREATE UNIQUE INDEX chat_messages_by_id ON chat_messages (key, id)",
+    "CREATE INDEX chat_messages_by_chat ON chat_messages (chat, seq)",
+    "CREATE INDEX chat_messages_by_fid ON chat_messages (fid)",
+    "CREATE INDEX chat_messages_by_added ON chat_messages (added)",
+    "ALTER TABLE push_targets ADD COLUMN chats INTEGER NOT NULL DEFAULT 0",
+  ],
 ];
 
 /** The version of a database with everything in it. */

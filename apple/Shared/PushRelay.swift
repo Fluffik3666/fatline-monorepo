@@ -131,6 +131,8 @@ extension PushTarget {
         if choices.lobby { fields["lobby"] = true }
         // This app can show that another device signed in. There's no setting for it, and an older network ignores it.
         fields["devices"] = true
+        // And that a chat has a message, which says who from and nothing of it.
+        fields["chats"] = choices.level != .off
         return joinFields.merging(fields) { $1 }
     }
 }

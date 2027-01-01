@@ -8,8 +8,9 @@ import Foundation
 struct PushNote: Equatable, Sendable {
     /// `seen` never shows: it comes as a quiet push, saying Activity was read on another device up to
     /// `time` (`PushSeen`). `lobby` is a conversation in the Lobby, for a device with Lobby alerts on. `device`
-    /// is another device signing in as this member.
-    enum Kind: String, Codable, Sendable { case post, reply, mention, approved, request, joined, report, test, seen, lobby, device }
+    /// is another device signing in as this member. `chat` is a message in an end-to-end encrypted chat, which
+    /// the network can't read, so it says only who sent it.
+    enum Kind: String, Codable, Sendable { case post, reply, mention, approved, request, joined, report, test, seen, lobby, device, chat }
 
     let kind: Kind
     /// Who posted, replied, mentioned, asked, joined, or reported. For `approved` and `test`, the person it's
@@ -34,6 +35,8 @@ struct PushNote: Equatable, Sendable {
     let picture: String?
     /// A reply to your story rather than to a post (docs/NETWORK.md, Stories). Older networks never say.
     let story: Bool
+    /// For `chat`, whether more than two people are in it.
+    let group: Bool
     /// For a reply or mention, the post's time, as Activity has it; for `seen`, Activity was read on
     /// another device up to it. Nil from networks that don't send it.
     let time: Int64?
@@ -51,7 +54,7 @@ struct PushNote: Equatable, Sendable {
     var isFromOnePerson: Bool {
         switch kind {
         case .post: count == 1
-        case .reply, .mention, .request, .joined, .report: true
+        case .reply, .mention, .request, .joined, .report, .chat: true
         case .approved, .test, .seen, .lobby, .device: false
         }
     }
@@ -95,6 +98,7 @@ struct PushNote: Equatable, Sendable {
         face = wire.face.flatMap { Self.mediaPath($0, size: "thumb") }
         picture = wire.picture.flatMap { Self.mediaPath($0, size: "display") }
         story = wire.kind == .reply && wire.story == true
+        group = wire.kind == .chat && wire.group == true
         time = wire.time.flatMap { $0 >= 0 ? $0 : nil }
     }
 
@@ -140,6 +144,8 @@ struct PushNote: Equatable, Sendable {
         case .device:
             // Only the admin can sign out every device, so that's who to tell.
             return "A new device signed in as you. Not you? Tell whoever runs this network."
+        case .chat:
+            return group ? "Sent a message to a group" : "Sent you a message"
         case .lobby:
             // `words` writes a conversation's own.
             return text
@@ -219,6 +225,7 @@ struct PushNote: Equatable, Sendable {
         let face: String?
         let picture: String?
         let story: Bool?
+        let group: Bool?
         let time: Int64?
     }
 }
