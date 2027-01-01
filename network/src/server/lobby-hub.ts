@@ -43,6 +43,18 @@ export class LobbyHub extends DurableObject<Env> {
     this.tell(scope, undefined, undefined, fids);
   }
 
+  /** Someone is typing in a chat (chats.ts): tells these members' sockets for chats which chat, and who. Kept nowhere. */
+  async typing(chat: string, fid: number, fids: number[]) {
+    for (const socket of this.ctx.getWebSockets()) {
+      try {
+        const attached = socket.deserializeAttachment() as Attached;
+        if (attached.scope === "chats" && fids.includes(attached.fid)) socket.send(`typing ${chat} ${fid}`);
+      } catch {
+        // Closing already.
+      }
+    }
+  }
+
   /** Apps only send "ping", which the auto-response answers; anything else is ignored. */
   override async webSocketMessage() {}
 

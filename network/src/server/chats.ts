@@ -5,7 +5,8 @@ import type { ChatDevice, ChatKeys, ChatMessage, ChatMessages } from "../protoco
 import { fromHex } from "../protocol/protobuf.ts";
 import { chatKeyIsValid, chatMessageIsValid } from "../protocol/verify.ts";
 import type { Context, Viewer } from "./env.ts";
-import { badRequest, booleanField, field, fromBase64url, HttpError, json, noContent, problem, readJSON } from "./http.ts";
+import { badRequest, base64url, booleanField, field, fromBase64url, HttpError, json, noContent, notFound, problem, readBytes, readJSON } from "./http.ts";
+import { checkDaily, countDaily } from "./daily.ts";
 import { displayUsername } from "./identity.ts";
 import { openSocket, pokeChats } from "./lobby.ts";
 import { notifyChat } from "./push.ts";
@@ -102,6 +103,9 @@ export async function send(context: Context, viewer: Viewer, request: Request) {
   const secret = field.hex(body, "secret", 32);
   const signature = field.hex(body, "signature", 64);
   const quiet = booleanField(body.quiet, "quiet") ?? false;
+  // How long the network keeps it: its chat's own time, which the sender says, or 30 days.
+  const keep = body.keep === undefined ? CHAT_SECONDS : field.integer(body, "keep");
+  if (keep < 60 || keep > CHAT_SECONDS) throw badRequest("keep should be a minute to 30 days, in seconds.");
   const words = sealed(body.body, "body", MAX_CHAT_BODY_BYTES, true);
   const wraps = Object.entries(field.object(body, "wraps"));
   if (wraps.length < 1 || wraps.length > MAX_CHAT_WRAPS) throw badRequest(`wraps should be for 1 to ${MAX_CHAT_WRAPS} devices.`);
@@ -135,10 +139,10 @@ export async function send(context: Context, viewer: Viewer, request: Request) {
     db.prepare("INSERT INTO chats (id, members, created) VALUES (?1, ?2, ?3) ON CONFLICT (id) DO NOTHING").bind(chat, list, context.now),
     // Everyone who's still here. Someone who left and came back is a new member number, so never an old chat's.
     db.prepare("INSERT INTO chat_members (fid, chat) SELECT m.fid, ?2 FROM members m WHERE m.fid IN (SELECT value FROM json_each(?1)) ON CONFLICT DO NOTHING").bind(list, chat),
-    db.prepare(`INSERT INTO chat_messages (chat, id, fid, key, time, added, secret, body, signature, sender, wraps)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) ON CONFLICT (key, id) DO NOTHING`)
+    db.prepare(`INSERT INTO chat_messages (chat, id, fid, key, time, added, secret, body, signature, sender, wraps, expires)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) ON CONFLICT (key, id) DO NOTHING`)
       .bind(chat, id, viewer.fid, viewer.networkKey, time, context.now, secret, words.text, signature,
-        JSON.stringify({ deviceKey: approval.device_key, approved: approval.issued, approval: approval.signature }), JSON.stringify(kept)),
+        JSON.stringify({ deviceKey: approval.device_key, approved: approval.issued, approval: approval.signature }), JSON.stringify(kept), context.now + keep),
     db.prepare("SELECT seq FROM chat_messages WHERE key = ?1 AND id = ?2").bind(viewer.networkKey, id),
   ]);
   const seq = (results[3]!.results as { seq: number }[])[0]!.seq;
@@ -161,10 +165,10 @@ export async function messages(context: Context, viewer: Viewer, request: Reques
   const rows = await context.db.prepare(`SELECT m.seq, m.chat, c.members, m.id, m.fid, m.key, m.time, m.secret, m.body, m.signature, m.sender,
         json_extract(m.wraps, ?1) AS wrap
       FROM chat_members mine CROSS JOIN chat_messages m ON m.chat = mine.chat AND m.seq > ?2 JOIN chats c ON c.id = m.chat
-      WHERE mine.fid = ?3 AND m.added > ?4 AND json_type(m.wraps, ?1) = 'text'
+      WHERE mine.fid = ?3 AND m.expires > ?4 AND json_type(m.wraps, ?1) = 'text'
         AND m.fid NOT IN (SELECT muted FROM mutes WHERE fid = ?3)
       ORDER BY m.seq LIMIT ${PAGE + 1}`)
-    .bind(path, Number(text), viewer.fid, context.now - CHAT_SECONDS)
+    .bind(path, Number(text), viewer.fid, context.now)
     .all<Omit<ChatMessage, "members" | "sender"> & { members: string; sender: string }>();
   const response = json({
     messages: rows.results.slice(0, PAGE).map((row) => ({ ...row, members: JSON.parse(row.members), sender: JSON.parse(row.sender) })),
@@ -179,10 +183,127 @@ export function live(context: Context, viewer: Viewer, request: Request) {
   return openSocket(context, viewer, request, "chats");
 }
 
-/** The hourly job: messages past their 30 days, and keys of devices that have gone. */
+/** The hourly job: messages past their time, and keys of devices that have gone. */
 export function expireChatStatements(context: Context): D1PreparedStatement[] {
   return [
-    context.db.prepare("DELETE FROM chat_messages WHERE added <= ?").bind(context.now - CHAT_SECONDS),
+    context.db.prepare("DELETE FROM chat_messages WHERE expires <= ?").bind(context.now),
     context.db.prepare("DELETE FROM chat_keys WHERE NOT EXISTS (SELECT 1 FROM network_keys n WHERE n.key = chat_keys.key AND n.revoked IS NULL)"),
   ];
+}
+
+/** POST /chats/{chat}/typing: the viewer is typing. Their chat's other members hear it if they're listening; nothing is kept. */
+export async function typing(context: Context, viewer: Viewer, chat: string) {
+  const rows = await context.db.prepare(`SELECT o.fid FROM chat_members mine JOIN chats c ON c.id = mine.chat JOIN json_each(c.members) j
+      JOIN chat_members o ON o.fid = j.value AND o.chat = mine.chat
+      WHERE mine.fid = ?1 AND mine.chat = ?2 AND o.fid != ?1 AND NOT EXISTS (SELECT 1 FROM mutes WHERE fid = o.fid AND muted = ?1)`)
+    .bind(viewer.fid, chat).all<{ fid: number }>();
+  const hub = context.env.LOBBY_HUB;
+  if (hub && rows.results.length) {
+    context.waitUntil(hub.get(hub.idFromName("lobby")).typing(chat, viewer.fid, rows.results.map((row) => row.fid)).catch((error: unknown) => console.error(error)));
+  }
+  return noContent();
+}
+
+// MARK: Sealed files
+
+/** A sealed photo is about as large as a post's, and five minutes of speech 2 MB. */
+const MAX_FILE_BYTES = 11 * 1024 * 1024;
+/** Years of words. Photos and voice messages aren't in one. The app reads at most 16 MB of any answer. */
+const MAX_BACKUP_BYTES = 15 * 1024 * 1024;
+const MAX_BACKUP_EVERY_DAY = "That's a lot of files for one day. Try again tomorrow.";
+
+const fileKey = (id: string) => `chats/${id}`;
+const newID = () => base64url(crypto.getRandomValues(new Uint8Array(16)));
+
+function bucket(context: Context): R2Bucket {
+  if (!context.env.MEDIA) throw new HttpError(503, "This network has nowhere to keep files.");
+  return context.env.MEDIA;
+}
+
+function noBrowsers(viewer: Viewer) {
+  if (viewer.browser) throw new HttpError(403, "Chats are only in the iPhone app.");
+}
+
+const sealedResponse = (body: ReadableStream | null) => new Response(body, {
+  headers: { "content-type": "application/octet-stream", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-disposition": "attachment" },
+});
+
+/** POST /chats/files?keep=: one sealed photo or voice message, kept as long as the message it goes with. */
+export async function putFile(context: Context, viewer: Viewer, request: Request) {
+  noBrowsers(viewer);
+  const files = bucket(context);
+  const text = new URL(request.url).searchParams.get("keep") ?? String(CHAT_SECONDS);
+  const keep = /^\d{1,8}$/.test(text) ? Number(text) : 0;
+  if (keep < 60 || keep > CHAT_SECONDS) throw badRequest("keep should be a minute to 30 days, in seconds.");
+  await checkDaily(context, viewer.fid, "chatfiles", MAX_BACKUP_EVERY_DAY);
+  const bytes = await readBytes(request, MAX_FILE_BYTES);
+  if (bytes.length < 29) throw badRequest("Send a sealed file.");
+  const id = newID();
+  // The row first: a file with no row would never be deleted, and a row with no file is harmless.
+  await context.db.batch([
+    context.db.prepare("INSERT INTO chat_files (id, fid, expires) VALUES (?1, ?2, ?3)").bind(id, viewer.fid, context.now + keep),
+    countDaily(context, viewer.fid, "chatfiles"),
+  ]);
+  await files.put(fileKey(id), bytes);
+  return json({ id }, 201);
+}
+
+/**
+ * GET /chats/files/{id}. Any member with its ID, which is random and only in the sealed message: this server
+ * can't tell whose chat a file belongs to, and what it gives opens only with the key beside the ID.
+ */
+export async function getFile(context: Context, id: string) {
+  const files = bucket(context);
+  const row = await context.db.prepare("SELECT 1 FROM chat_files WHERE id = ?1 AND expires > ?2").bind(id, context.now).first();
+  const file = row && (await files.get(fileKey(id)));
+  if (!file) throw notFound("That file has gone.");
+  return sealedResponse(file.body);
+}
+
+/** PUT /chats/backup: the viewer's chats, sealed with a key made from a code only they have. It replaces the last. */
+export async function putBackup(context: Context, viewer: Viewer, request: Request) {
+  noBrowsers(viewer);
+  const files = bucket(context);
+  await checkDaily(context, viewer.fid, "chatfiles", MAX_BACKUP_EVERY_DAY);
+  const bytes = await readBytes(request, MAX_BACKUP_BYTES);
+  if (bytes.length < 29) throw badRequest("Send a sealed backup.");
+  const id = newID();
+  await files.put(fileKey(id), bytes);
+  // The new one is in the bucket before the old one is let go, so there's always a whole one.
+  await context.db.batch([
+    context.db.prepare("INSERT INTO chat_files (id, fid, expires) SELECT id, fid, 0 FROM chat_backups WHERE fid = ?1").bind(viewer.fid),
+    context.db.prepare(`INSERT INTO chat_backups (fid, id, bytes, made) VALUES (?1, ?2, ?3, ?4)
+        ON CONFLICT (fid) DO UPDATE SET id = excluded.id, bytes = excluded.bytes, made = excluded.made`).bind(viewer.fid, id, bytes.length, context.now),
+    countDaily(context, viewer.fid, "chatfiles"),
+  ]);
+  return noContent();
+}
+
+/** GET /chats/backup: the viewer's own, or 404. */
+export async function getBackup(context: Context, viewer: Viewer) {
+  noBrowsers(viewer);
+  const files = bucket(context);
+  const row = await context.db.prepare("SELECT id FROM chat_backups WHERE fid = ?").bind(viewer.fid).first<{ id: string }>();
+  const file = row && (await files.get(fileKey(row.id)));
+  if (!file) throw notFound("You have no backup here.");
+  return sealedResponse(file.body);
+}
+
+/** DELETE /chats/backup. */
+export async function deleteBackup(context: Context, viewer: Viewer) {
+  noBrowsers(viewer);
+  await context.db.batch([
+    context.db.prepare("INSERT INTO chat_files (id, fid, expires) SELECT id, fid, 0 FROM chat_backups WHERE fid = ?1").bind(viewer.fid),
+    context.db.prepare("DELETE FROM chat_backups WHERE fid = ?1").bind(viewer.fid),
+  ]);
+  return noContent();
+}
+
+/** The hourly job: files past their time leave the bucket, then their rows go. 1,000 a run; the rest wait for the next. */
+export async function collectChatFiles(context: Context) {
+  if (!context.env.MEDIA) return;
+  const rows = await context.db.prepare("SELECT id FROM chat_files WHERE expires <= ? LIMIT 1000").bind(context.now).all<{ id: string }>();
+  if (!rows.results.length) return;
+  await context.env.MEDIA.delete(rows.results.map((row) => fileKey(row.id)));
+  await context.db.prepare("DELETE FROM chat_files WHERE id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(rows.results.map((row) => row.id))).run();
 }

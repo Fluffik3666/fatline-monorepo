@@ -122,6 +122,47 @@ describe("chats", () => {
     await relay.quiet();
   });
 
+  test("a sealed file is any member's with its ID, and goes when its time is up", async () => {
+    const bytes = random(5000);
+    const { id } = await as(alice).putChatFile(bytes);
+    assert.deepEqual(await as(bob).chatBytes(id), bytes);
+    await rejects(as(bob).chatBytes(base64url(random(16))), 404);
+    await rejects(as(alice).putChatFile(random(5)), 400);
+    await rejects(as(alice).putChatFile(bytes, 5), 400);
+    const answer = await fixture.network.fetch(`/api/v1/chats/files/${id}`);
+    assert.equal(answer.status, 401, "nobody from outside");
+  });
+
+  test("a backup is its member's alone, and a new one takes the last one's place", async () => {
+    await rejects(as(alice).chatBytes(), 404);
+    const [first, second] = [random(300), random(400)];
+    await as(alice).putChatBackup(first);
+    await as(alice).putChatBackup(second);
+    assert.deepEqual(await as(alice).chatBytes(), second);
+    await rejects(as(bob).chatBytes(), 404);
+    await as(alice).deleteChatBackup();
+    await rejects(as(alice).chatBytes(), 404);
+  });
+
+  test("typing reaches the chat's other members who are listening, and nobody outside it", async () => {
+    const pair = [alice.fid, bob.fid];
+    await as(alice).sendChat(pair, sealedFor(as(alice), as(bob)), { quiet: true });
+    const heard: [string, string][] = [];
+    const sockets = await Promise.all([alice, bob, carol].map(async (person) => {
+      const socket = as(person).chatsLive();
+      socket.addEventListener("message", (event) => heard.push([person.username, String(event.data)]));
+      await new Promise((resolve, reject) => { socket.addEventListener("open", resolve); socket.addEventListener("error", reject); });
+      return socket;
+    }));
+    const chat = chatID(fixture.network.host, pair);
+    await as(carol).chatTyping(chat);
+    await as(alice).chatTyping(chat);
+    for (const deadline = Date.now() + 3000; !heard.length && Date.now() < deadline;) await new Promise((resolve) => setTimeout(resolve, 20));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.deepEqual(heard, [["bob", `typing ${chat} ${alice.fid}`]]);
+    for (const socket of sockets) socket.close(1000);
+  });
+
   test("the live socket tells a chat's members to read, and nobody else", async () => {
     const heard = new Map<number, string[]>();
     const sockets = await Promise.all([alice, bob, carol].map(async (person) => {
@@ -152,6 +193,15 @@ describe("chats", () => {
     await as(carol).leave();
     assert.ok(!(await as(alice).chatMessages()).messages.some((message) => message.seq === seq));
     assert.deepEqual((await as(alice).chatKeys([carol.fid])).members, []);
+  });
+
+  test("a message in a chat that deletes them goes when it says, and its file with it", async () => {
+    await rejects(as(alice).sendChat([alice.fid, bob.fid], sealedFor(as(alice), as(bob)), { keep: 5 }), 400);
+    const { id } = await as(alice).putChatFile(random(100), 3600);
+    const { seq } = await as(alice).sendChat([alice.fid, bob.fid], sealedFor(as(alice), as(bob)), { keep: 3600 });
+    await fixture.network.runHourly(now() + 3700);
+    assert.ok(!(await as(bob).chatMessages()).messages.some((message) => message.seq === seq));
+    await rejects(as(bob).chatBytes(id), 404);
   });
 
   // Last: it moves the clock.

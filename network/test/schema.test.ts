@@ -75,8 +75,9 @@ describe("a new database", () => {
     ], "every join shows, and the counters start");
     const made = new Set(db.all("SELECT name FROM sqlite_master").map((row) => row.name));
     const named = [...SCHEMA, ...MIGRATIONS.flat()].flatMap((sql) => /^CREATE (?:TABLE|(?:UNIQUE )?INDEX|TRIGGER) (\w+)/.exec(sql)?.[1] ?? []);
+    const dropped = new Set(MIGRATIONS.flat().flatMap((sql) => /^DROP (?:TABLE|INDEX|TRIGGER) (\w+)/.exec(sql)?.[1] ?? []));
     assert.ok(named.length > 100);
-    assert.deepEqual(named.filter((name) => !made.has(name)), []);
+    assert.deepEqual(named.filter((name) => !made.has(name) && !dropped.has(name)), []);
 
     db.ran = [];
     await ensureSchema(d1(db));
