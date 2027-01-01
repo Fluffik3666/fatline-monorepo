@@ -72,8 +72,7 @@ async function appPage(link: string | null, line: string, script = OPEN_SCRIPT, 
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Fatline</title>
 <style>
-:root { color-scheme: light dark; --paper: #ffffff; --ink: #1b1c1e; --action: #5e6ad2; --action-ink: #ffffff; --outline: #d4d5d9; }
-@media (prefers-color-scheme: dark) { :root { --paper: #08090a; --ink: #f7f8f8; --outline: #2e2f34; } }
+:root { color-scheme: light; --paper: #ffffff; --ink: #18181b; --action: #2f5bea; --action-ink: #ffffff; --outline: #e5e5e8; }
 body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--paper); color: var(--ink);
   font: 14px/20px Inter, -apple-system, system-ui, sans-serif; }
 main { text-align: center; padding: 16px; }

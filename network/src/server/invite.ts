@@ -2,6 +2,7 @@ import { INVITE_CODE, networkOrigin } from "../protocol/approvals.ts";
 import { canDraw, CARD, card, cardVersion } from "./card.ts";
 import { isAdminCode } from "./env.ts";
 import type { Context } from "./env.ts";
+import interMedium from "./fonts/Inter-Medium.woff2";
 import interRegular from "./fonts/Inter-Regular.woff2";
 import interSemiBold from "./fonts/Inter-SemiBold.woff2";
 import { escape, notFound } from "./http.ts";
@@ -16,7 +17,7 @@ import { settings } from "./store.ts";
  * too; joining does.
  */
 
-const FONTS: Record<string, ArrayBuffer> = { "Inter-Regular.woff2": interRegular, "Inter-SemiBold.woff2": interSemiBold };
+const FONTS: Record<string, ArrayBuffer> = { "Inter-Regular.woff2": interRegular, "Inter-Medium.woff2": interMedium, "Inter-SemiBold.woff2": interSemiBold };
 
 /** One of the web app's fonts, kept for a year, or null when `file` isn't one. */
 export function fontResponse(file: string): Response | null {
