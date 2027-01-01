@@ -13,7 +13,7 @@ This guide follows `deploy.sh` (which runs `client/deploy.ts`), `wrangler.jsonc`
 - **Keep keys out of chat, files, and the repository.** `deploy.sh` asks for none. If it needs `CLOUDFLARE_API_TOKEN`, the user sets that themselves.
 - **Ask before anything that could cost money:** adding R2 to the account, a paid Workers plan, or a domain.
 - **Ask before replacing or deleting anything** already on the account. `deploy.sh` won't take over a Worker, database, or bucket with the same name unless it's given `--reuse`.
-- **Tell the user what running it means:** whoever runs the server can read everything posted there. Nothing is encrypted between members.
+- **Tell the user what running it means:** whoever runs the server can read every post, picture, story and Lobby line. Only [chats](../docs/NETWORK.md#chats), which are in the iPhone app, are end-to-end encrypted.
 
 ## Ask the user first
 
@@ -141,7 +141,7 @@ The iPhone app is in this repository, and a network works without it. What it ad
 
 **The Fatline app on TestFlight isn't for your network.** It only opens networks Fatline has approved. For your own members, build and share a copy of your own. These steps come from the code, and nobody has tried them from start to finish yet:
 
-1. **Get what it takes:** a Mac with Xcode 27.2, a paid Apple Developer account, and iPhones on iOS 27 or later. There's no Android app.
+1. **Get what it takes:** a Mac with Xcode 26.4 or later, a paid Apple Developer account, and iPhones on iOS 26.2 or later. There's no Android app.
 2. **Build it** with your team and your own bundle ID ([apple/README.md](../apple/README.md)). Your copy opens any network.
 3. **For notifications, run your own relay** ([push/README.md](../push/README.md)). Apple only takes notifications for an app from whoever holds that app's key, so Fatline's relay can't send yours. Name the relay in the app and in this network's `PUSH_RELAYS`.
 4. **Share it with your members** through your own TestFlight, and set `IPHONE_DOWNLOAD_URL` to its link. Set it even if you install from Xcode, to any https page of yours: until then the network's pages act as if there were no app, and phones are told to use a computer. With it, they offer the app on phones, and the admin pages also open from the app, in Settings, then Manage Network.
@@ -167,7 +167,7 @@ Run `./deploy.sh --name <name>` again after each change. Settings carry over fro
 
 ### Request logs
 
-The deploy turns Cloudflare's request logs on. They record each request's URL. To turn them off, set `"observability": { "enabled": false }` in `networks/<name>.jsonc` and deploy again. Turn them back on while debugging.
+The deploy keeps the Worker's errors, and no record of each request. A network deployed before that was the default keeps its own setting: for the same, set `"observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }` in `networks/<name>.jsonc` and deploy again. `"invocation_logs": true` records each request's URL, for debugging.
 
 ### Other settings
 

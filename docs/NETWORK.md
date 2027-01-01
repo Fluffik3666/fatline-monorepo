@@ -10,7 +10,7 @@ A `fid` is a member number.
 | --- | --- |
 | [Addresses](#addresses), [Keys](#keys), [Messages](#messages), [Deleting](#deleting) | What everything else rests on |
 | [API](#api) | Every route, object, limit and error |
-| [Conversations in the feed](#conversations-in-the-feed), [Stories](#stories), [Polls](#polls), [Lobby](#lobby), [Feedback](#feedback), [Screenshots](#screenshots), [Diagnostics](#diagnostics) | One feature each |
+| [Conversations in the feed](#conversations-in-the-feed), [Stories](#stories), [Polls](#polls), [Lobby](#lobby), [Chats](#chats), [Feedback](#feedback), [Screenshots](#screenshots), [Diagnostics](#diagnostics) | One feature each |
 | [Accounts](#accounts), [Passkeys](#passkeys), [Browsers](#browsers), [Usernames](#usernames) | Getting in |
 | [Links to posts](#links-to-posts), [Invite links](#invite-links), [Web pages](#web-pages) | What the server answers outside the API |
 | [Notifications](#notifications) | What a phone hears, and how it's sealed |
@@ -787,6 +787,78 @@ An app must send `lobby-24h` in `Fatline-Features` to get lines that last 24 hou
 
 **Keeping the room fresh,** as the iPhone app does. With the live room: a read on each `new`, and a read and a `ping` every 20 seconds besides. Without it, or while it can't be had (retrying after 2 seconds, doubling to a minute): a read every second for 30 seconds after a line, every 4 seconds otherwise. A line you say shows at once, marked sending, and lines go one at a time, in order.
 
+## Chats
+
+End-to-end encrypted conversations between 2 and 16 members. Only their devices can open a message. A network that takes them says `"chats": true` in `GET /network`. They're only in the iPhone app: a browser runs whatever code the network's server sends it, so encryption there would be that server's word.
+
+**What the network sees:** who is in each chat, who sends to it and when, which devices a message is for, its size to the nearest 256 bytes, and whether its sender marked it `quiet`. Never the words, which message is answered, or which emoji.
+
+| Route | |
+| --- | --- |
+| `PUT /chats/key` | `{ "chat", "issued", "signature" }`: the public key this device's messages are sealed for from now on. `403` for a browser a phone signed in |
+| `GET /chats/keys?fids=1,2` | `{ "members": [{ "fid", "username", "devices": [Device] }] }`, for up to 16 members. A Device is `{ "key", "deviceKey", "approved", "approval", "chat", "issued", "signature" }`: its network key, how that was [approved](#network-key-approval), and its chat key |
+| `POST /chats/messages` | `{ "members", "id", "time", "secret", "body", "signature", "wraps", "quiet"? }`. Answers `201 { "seq" }`. The same `id` from the same key again is kept once |
+| `GET /chats/messages?after=` | `{ "messages": [Message], "more" }`: up to 50 sealed for the device asking, after `seq`, oldest first, without people you muted. Each has `seq`, `chat`, `members`, `id`, `fid`, `key`, `time`, `secret`, `body`, `signature`, `sender` (`deviceKey`, `approved`, `approval`), and `wrap`, this device's alone |
+| `GET /chats/live` | A WebSocket that says `new` when a chat of yours has a message. Otherwise like [the live room](#the-live-room), and there with the Lobby off |
+
+Bytes are base64url without padding, and keys, hashes, IDs and signatures `0x` hex. The network deletes a message after 30 days, and with its sender's account.
+
+### A chat's ID
+
+The SHA-256 of these bytes, members ascending. Who's in a chat is its ID, so nobody can be added to one: a group with someone else in it is another chat. An app works the ID out again for every message and drops one that doesn't match.
+
+```
+Fatline chat
+network: friends.example.com
+members: 3,7
+```
+
+### Keys
+
+A chat key is an X-Wing key (ML-KEM-768 with X25519), 1,216 bytes. The network key signs it. `chat` is its SHA-256:
+
+```
+Fatline chat key
+network: friends.example.com
+fid: 3
+key: 0x<the network key>
+chat: 0x<SHA-256 of the chat key>
+issued: 1762876800
+```
+
+An app makes a new one every 7 days and deletes each 38 days after making it, once nothing sealed for it can arrive. So keys taken from a phone open at most about the last five weeks of what the network carried, not everything before. There's no ratchet for each message, as Signal has.
+
+### A message
+
+1. The words are JSON, `{ "v": 1, "kind", "text", "target"? }`. `kind` is `text`, `reaction` (one emoji, or empty to take it back) or `unsend`, and `target` the `id` of the message it's about. They're padded with `0x80` and zeros to a multiple of 256 bytes.
+2. `body` is AES-256-GCM under a 32-byte secret made for this message: the nonce, the ciphertext, the tag. Its associated data is `Fatline chat body`, `chat: <chat>` and `message: <id>` on three lines.
+3. The network key signs the text below. `secret` is the secret's SHA-256, so every device is held to one secret and reads the same words.
+4. `wraps` has the secret sealed for each device, by network key, with HPKE (RFC 9180, base mode): X-Wing, HKDF-SHA256, AES-256-GCM. `info` is `Fatline chat secret`, `for: <the device's network key>`, then the signed text. Each is the 1,120-byte encapsulation and 48 bytes.
+
+```
+Fatline chat message
+network: friends.example.com
+chat: 0x<the chat's ID>
+message: 0x<16 random bytes>
+fid: 3
+key: 0x<the network key>
+time: 1762876800
+secret: 0x<SHA-256 of the secret>
+body: 0x<SHA-256 of body>
+```
+
+A reader checks the chat's ID, the approval of the sender's key, the signature, the secret's hash and the words, in that order, and shows nothing of a message that fails any.
+
+### Whose devices
+
+The network [vouches for every device key](#what-the-admin-can-and-cant-do), so a dishonest one could list a device of its own as someone's and be sent a copy of what's written after. Encryption can't stop that alone. So the iPhone app:
+
+- **remembers each person's devices** from the first time it sees them, and says so in the chat when another turns up,
+- **seals nothing for a new device of yours** until you say it's yours,
+- **shows a safety code** for two people: 60 digits from the SHA-512 of both people's device keys. They match only when both phones see the same devices. Once you've compared them, sending to that person stops if they have a new device, until you check again.
+
+Two people who never compare codes trust the network for the first devices it showed.
+
 ## Accounts
 
 Every account is one the network keeps itself: a username and a device key. Its member number, in every `fid`, counts up from 1,000,000,000,000 and is never given out twice.
@@ -1035,6 +1107,7 @@ network ──handle, sealed note──▶ relay ──▶ Apple ──▶ phone
 | A report | The admin, with `reports` on | `report` |
 | Activity read further on one device | The member's other devices, at any level, as a quiet note that shows nothing | `seen` |
 | A line in the [Lobby](#lobby), when two or more members have spoken in the last five minutes | Devices with `lobby` on, at any level, at most once an hour a member: not those who spoke in those five minutes, have the room open (a read with `here=1` in the last minute, and their live room not closed), or muted one of them | `lobby` |
+| A message in a [chat](#chats) | Its other members' devices with `chats` on, at any level, unless they muted the sender: at most one note every two minutes for each sender in each chat, none for reactions and unsends | `chat` |
 | A new device signs in with a passkey or a welcome-back link, where the network takes the [Fatline passkey](#fatline-passkeys) | The member's other devices with `devices` on, at any level | `device` |
 
 - **One note per event:** a reply that also mentions you is a `reply`, and a post that mentions you is a `mention`.
@@ -1058,6 +1131,7 @@ network ──handle, sealed note──▶ relay ──▶ Apple ──▶ phone
 - **`requests` and `reports`** are the admin's own switches, for joins and reports, on unless `false`, whatever the level.
 - **`lobby`** is Lobby alerts, off unless `true`, whatever the level, and only where `GET /network` says `"lobbyAlerts": true`. An app sends it only once it can show a `lobby` note.
 - **`devices`** says the app can show a `device` note, off unless `true`. An app that can sends it always: no `level` turns those notes off, but a device with every notification off for the network, which has no target here, hears nothing. A join's `push` can't say it, so the app sends `PUT /me/push` after joining.
+- **`chats`** says the app can show a `chat` note, off unless `true`.
 - **`time`** in `PUT /me/seen` is a post's `time`: the newest post the member has had on screen. Seen belongs to the member, not the device, so reading on one leaves it out of every device's summary. It only moves forward, and never past now.
 - **`activity`** in `PUT /me/seen` is the newest thing [Activity](#activity) had on screen, by its time there: a reply's, mention's or quote's post `time`, a like's `time`, a join's `time`, a browser's `added`. It moves the same way, and the first page of `GET /activity` says it as `"seen"`. When it moves, each of the member's other devices hears a quiet `seen` note, so it can take the replies and mentions up to it out of Notification Center.
 - **A join's `push`** gives a new device `digest`, without Lobby alerts. A join for a key the network already has leaves `push` alone, and the device uses `PUT /me/push`: a member's join can be read by every member (`GET /keys/{key}`), so it mustn't be able to move where their notes go.
@@ -1085,7 +1159,7 @@ network ──handle, sealed note──▶ relay ──▶ Apple ──▶ phone
 | Field | Value |
 | --- | --- |
 | `v` | `1` |
-| `kind` | `post`, `reply`, `mention`, `joined`, `report`, `test`, `seen`, `lobby`, or `device` |
+| `kind` | `post`, `reply`, `mention`, `joined`, `report`, `test`, `seen`, `lobby`, `device`, or `chat` |
 | `fid`, `username` | Who posted, replied, mentioned, joined, or reported, or said the Lobby line. For `test`, the person who asked, and for `device`, the member themselves |
 | `text` | The post's text with mentions as `@username`, a report's note, a Lobby line, or empty. Up to 280 characters, and cut shorter, ending in `…`, only if the note would pass 2,048 bytes |
 | `pictures` | How many pictures the post has |
@@ -1099,6 +1173,8 @@ network ──handle, sealed note──▶ relay ──▶ Apple ──▶ phone
 | `time` | On a `reply` or `mention`, the post's `time`, as Activity has it. On `seen`, how far the member read Activity on another device: replies and mentions up to it are read |
 
 A `seen` note has the member's own `fid`, an empty `username` and `text`, no `post` or `thread`, and `time`.
+
+A `chat` note names who sent a message, with an empty `text` and no `post` or `thread`, and `"group": true` when more than two people are in the chat. The network can't say more: it can't read it.
 
 A `device` note has nothing else in it. The app says a new device signed in as you, and to tell whoever runs the network if it wasn't you, since only the admin can sign out every device.
 
@@ -1153,7 +1229,7 @@ It's per handle, which is per device and network, so neither the relay nor Apple
 
 ## What the admin can and can't do
 
-The server sees everything posted on it. Nothing is encrypted between members.
+The server sees everything posted on it: posts, pictures, stories and Lobby lines. Only [chats](#chats) are encrypted between members.
 
 **The iPhone app checks signatures.** The server checks every message it receives, and the iPhone app checks the server: signatures stop the server, or anyone with its database, from changing a post, or making one up from a device a member already uses.
 

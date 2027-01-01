@@ -36,5 +36,6 @@
     // Each feed read is the heaviest query there is, which the day's row budget also holds down.
     { "name": "READS", "namespace_id": "2006", "simple": { "limit": 120, "period": 60 } }
   ],
-  "observability": { "enabled": true }
+  // Errors only. Invocation logs would keep a record of who reads and writes what, and when.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
 }

@@ -1374,10 +1374,14 @@ private struct StoryCard<Backdrop: View, Face: View>: View {
 
     /// Half open, where the fold ends from the leading edge; nil open flat, closed, and before iOS 27.1.
     private func pastFold(_ geometry: GeometryProxy) -> CGFloat? {
+        #if compiler(>=6.4)
         guard #available(iOS 27.1, *) else { return nil }
         let fold = geometry.reservedRegions(kind: .division).first { $0.isActive && $0.frame.height > $0.frame.width }
         guard let end = fold?.frame.maxX, end > 0, end < geometry.size.width else { return nil }
         return end
+        #else
+        return nil
+        #endif
     }
 
     private func beside(next: Bool) -> some View {

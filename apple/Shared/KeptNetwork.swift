@@ -141,6 +141,7 @@ struct KeptNetwork: Sendable {
     /// what to keep, as plain values.
     func saveAsync(for host: String, _ make: @escaping @Sendable () -> Kept) {
         let key = fileName(host)
+        let writer = self.writer
         let shouldDispatch = writer.lock.withLock {
             let idle = writer.pending[key] == nil && writer.writing[key] == nil
             writer.pending[key] = make
@@ -149,7 +150,6 @@ struct KeptNetwork: Sendable {
         guard shouldDispatch else { return }
         let folder = self.folder
         let target = file(host)
-        let writer = self.writer
         writer.queue.async {
             while true {
                 let step: (make: @Sendable () -> Kept, stamp: (UInt64, UInt64))? = writer.lock.withLock {

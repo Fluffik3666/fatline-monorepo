@@ -1,7 +1,9 @@
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { accountText, deviceText, linkText, networkKeyText, pqKeyText, sessionText } from "./approvals.ts";
+import { chatKeyText, chatMessageText } from "./chats.ts";
+import type { ChatMessageHeader } from "./chats.ts";
 import { pqVerify } from "./pq.ts";
-import { fromHex } from "./protobuf.ts";
+import { fromHex, toHex } from "./protobuf.ts";
 
 /** Checks for the signatures in docs/NETWORK.md. */
 
@@ -44,4 +46,15 @@ export function pqSignatureIsValid(signature: string, text: string, publicKey: U
 
 export function pqKeySignatureIsValid(host: string, key: Uint8Array, pq: Uint8Array, issued: number, signature: string) {
   return verifyText(signature, pqKeyText(host, key, pq, issued), key);
+}
+
+/** Whether the network key signed the key its device's chats are sealed for. */
+export function chatKeyIsValid(signature: string, host: string, fid: number, networkKey: Uint8Array, publicKey: Uint8Array, issued: number) {
+  return verifyText(signature, chatKeyText(host, fid, toHex(networkKey), publicKey, issued), networkKey);
+}
+
+/** Whether the network key in `header` signed this message. */
+export function chatMessageIsValid(signature: string, host: string, header: ChatMessageHeader, body: Uint8Array) {
+  const key = fromHex(header.key);
+  return key !== null && verifyText(signature, chatMessageText(host, header, body), key);
 }

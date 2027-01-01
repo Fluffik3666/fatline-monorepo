@@ -23,6 +23,10 @@ enum NetworkRoute: Hashable {
     case joined([NetworkJoin])
     /// The Lobby, from its bar on Home in iPhone Duo's split. Elsewhere it's the Chat tab.
     case lobby
+    /// The network's chats, in iPhone Duo's split. Elsewhere they're the Chat tab.
+    case chats
+    /// One chat, by its ID.
+    case chat(String)
     /// Saved from the drawer, or Search from the top right. In iPhone Duo's split they're tabs.
     case library(saved: Bool)
 }
@@ -55,6 +59,8 @@ private struct NetworkRouteView: View {
             case .members: NetworkMembersView().tabBar().screenshotHiddenScreen(forNames: true)
             case .joined(let joins): NetworkJoinedView(joins: joins).tabBar().screenshotHiddenScreen(forNames: true)
             case .lobby: NetworkLobbyView().tabBar().screenshotHiddenScreen()
+            case .chats: ChatsView(open: open).tabBar().screenshotHiddenScreen()
+            case .chat(let id): ChatView(id: id).screenshotHiddenScreen()
             case .library(saved: true): LibraryRouteView(saved: true, open: open).tabBar().screenshotHiddenScreen()
             case .library(saved: false): LibraryRouteView(saved: false, open: open).tabBar().screenshotHiddenScreen()
             }
@@ -205,6 +211,11 @@ struct NetworkHome: View {
         model.hasUnsent(for: membership.host) && !composing && !showingSettings && watching == nil
     }
 
+    private struct ChatsKey: Hashable {
+        let host: String?
+        let runs: Bool
+    }
+
     private struct LobbyBarKey: Hashable {
         let host: String?
         let runs: Bool
@@ -222,7 +233,7 @@ struct NetworkHome: View {
     }
 
     /// The Lobby is on screen: the Chat tab, or on a stack in iPhone Duo's split. No banner there.
-    private var lobbyOnScreen: Bool { tab == .chat || path.contains(.lobby) || activityPath.contains(.lobby) }
+    private var lobbyOnScreen: Bool { tab == .chat && (!model.showsChats || chatPath.contains(.lobby)) || path.contains(.lobby) || activityPath.contains(.lobby) }
 
     /// Everyone in the Lobby but you, away included, while the network has one (`NetworkLobby.othersHere`).
     private var othersInLobby: [NetworkLobbyPerson] {
@@ -312,6 +323,8 @@ struct NetworkHome: View {
             if membership.isAdmin, let link = try? await model.adminLink() { openURL(link) }
         case .lobby:
             openLobby()
+        case .chats:
+            openChats()
         }
         model.notificationOpened(opening)
     }
@@ -376,6 +389,10 @@ struct NetworkHome: View {
             .onDisappear {
                 HitchMonitor.shared.details.screen = nil
                 model.feedShows(membership.host, false)
+            }
+            // Chats stay read whatever shows, for their count; only the app going away stops them.
+            .task(id: ChatsKey(host: model.selectedHost, runs: approved && model.showsChats && scenePhase == .active)) {
+                if approved, model.showsChats, scenePhase == .active { await model.keepChatsFresh() }
             }
             .task(id: LobbyBarKey(host: model.selectedHost, runs: lobbyBarRuns, returns: Touches.shared.returns)) { await lobbyBarPoll() }
             // A post link opens its thread on Home, once this network has let you in.
@@ -467,7 +484,7 @@ struct NetworkHome: View {
                                 .zIndex(1)
                         }
                         DrawerTabRow(tabs: drawerTabList, current: tab, activityCount: activityCount,
-                                     chatHere: othersInLobby.count) { picked in
+                                     chatHere: othersInLobby.count, chatUnread: model.chats?.unread ?? 0) { picked in
                             selection.wrappedValue = picked
                         }
                     }
@@ -487,8 +504,8 @@ struct NetworkHome: View {
                 }
                 .badge(activityCount)
                 if drawerTabs {
-                    // Chat is the Lobby, Saved is in the drawer and Search at the top right.
-                    if model.showsLobby {
+                    // Chat is the Lobby and chats, Saved is in the drawer and Search at the top right.
+                    if showsChatTab {
                         Tab("Chat", systemImage: "bubble.left", value: FatlineTab.chat) {
                             chat
                         }
@@ -522,10 +539,10 @@ struct NetworkHome: View {
         return FatlineStyle.drawerTabRow + (showsNewPost ? FatlineStyle.drawerNewPostGap + FatlineStyle.drawerNewPost : 0)
     }
 
-    /// The drawer's tab row: Home, then Activity and Chat once the network has let you in, Chat while the Lobby's on.
+    /// The drawer's tab row: Home, then Activity and Chat once the network has let you in, Chat while it has the Lobby or chats.
     private var drawerTabList: [FatlineTab] {
         guard approved else { return [.home] }
-        return model.showsLobby ? [.home, .activity, .chat] : [.home, .activity]
+        return showsChatTab ? [.home, .activity, .chat] : [.home, .activity]
     }
 
     /// What the drawer's rows and buttons do: each closes the drawer, then opens its screen on Home's stack or
@@ -556,10 +573,13 @@ struct NetworkHome: View {
             openSettings: then({ showingSettings = true }))
     }
 
-    /// The Chat tab: the Lobby, first on its own stack, with the mark in its bar and no Search.
+    /// The Chat tab: the Lobby's row over your chats, first on their own stack, with the mark in the bar and no Search.
     private var chat: some View {
         NavigationStack(path: $chatPath) {
-            NetworkLobbyView(inTab: true)
+            Group {
+                // A network without chats has the Lobby alone.
+                if model.showsChats { ChatsView(open: { chatPath.append($0) }) } else { NetworkLobbyView(inTab: true) }
+            }
                 .screenshotHiddenScreen()
                 .drawerTabRoom()
                 .toolbar { bar(search: false, open: { chatPath.append($0) }) }
@@ -733,10 +753,14 @@ struct NetworkHome: View {
 
     /// Half open, the fold, where it runs top to bottom across the space; nil open flat, closed, and before iOS 27.1.
     nonisolated private static func fold(in proxy: GeometryProxy) -> CGRect? {
+        #if compiler(>=6.4)
         guard #available(iOS 27.1, *) else { return nil }
         let fold = proxy.reservedRegions(kind: .division).first { $0.isActive && $0.frame.height > $0.frame.width }
         guard let frame = fold?.frame, frame.minX > 0, frame.maxX < proxy.size.width else { return nil }
         return frame
+        #else
+        return nil
+        #endif
     }
 
     private func splitChanged(_ now: Bool) {
@@ -787,12 +811,27 @@ struct NetworkHome: View {
         drawerOpen = false
         if drawerTabs {
             tab = .chat
-            chatPath = []
+            chatPath = model.showsChats ? [.lobby] : []
             return
         }
         tab = .home
         if path.last != .lobby { openHome(.lobby) }
     }
+
+    /// The list of chats, the newest first: the Chat tab, or on Home's stack in iPhone Duo's split.
+    private func openChats() {
+        drawerOpen = false
+        if drawerTabs {
+            tab = .chat
+            chatPath = []
+            return
+        }
+        tab = .home
+        if path.last != .chats { openHome(.chats) }
+    }
+
+    /// The Chat tab shows for the Lobby, chats, or both.
+    private var showsChatTab: Bool { model.showsLobby || model.showsChats }
 
     /// The thread open beside the feed, whose stack is lit there.
     private var litThread: String? {
@@ -863,6 +902,13 @@ struct NetworkHome: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     NetworkLobbyButton { open(.lobby) }
                         .demoTarget("lobby")
+                }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            }
+            if model.showsChats, !drawerTabs {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Chats", systemImage: "lock.shield") { open(.chats) }
+                        .accessibilityIdentifier("chats")
                 }
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
             }
@@ -2737,11 +2783,15 @@ private struct ClearOfFold: ViewModifier {
 
     /// How far the fold reaches into this view's safe area from the nearer edge; none open flat, closed, and before 27.1.
     nonisolated private static func overlap(in proxy: GeometryProxy) -> Overlap {
+        #if compiler(>=6.4)
         guard #available(iOS 27.1, *) else { return Overlap() }
         let width = proxy.size.width
         let fold = proxy.reservedRegions(kind: .division).first { $0.isActive && $0.frame.height > $0.frame.width }
         guard let frame = fold?.frame, frame.maxX > 0, frame.minX < width else { return Overlap() }
         return frame.midX < width / 2 ? Overlap(leading: frame.maxX) : Overlap(trailing: width - frame.minX)
+        #else
+        return Overlap()
+        #endif
     }
 }
 

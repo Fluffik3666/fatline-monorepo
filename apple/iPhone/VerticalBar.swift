@@ -3,20 +3,26 @@ import SwiftUI
 // iPhone Duo puts the status bar, toolbars and the tab bar in a vertical bar on the trailing edge when
 // it's closed, and open in landscape. `toolbarVerticalEdge` says which edge
 // it's on, or nil where the bars are horizontal, which is every other iPhone. It's iOS 27.1's, and the
-// app runs on 27.0, so these read it where it exists and say nil where it doesn't.
+// app runs on iOS 26.2 and builds with Xcode 26 (`compiler(>=6.4)` is Xcode 27), so these read it where it
+// exists and say nil where it doesn't.
 
 /// Hands its content the edge the system's vertical bar is on, or nil where the bars are horizontal.
 struct VerticalBarReader<Content: View>: View {
     @ViewBuilder let content: (HorizontalEdge?) -> Content
 
     var body: some View {
+        #if compiler(>=6.4)
         if #available(iOS 27.1, *) {
             Reading(content: content)
         } else {
             content(nil)
         }
+        #else
+        content(nil)
+        #endif
     }
 
+    #if compiler(>=6.4)
     @available(iOS 27.1, *)
     private struct Reading: View {
         @Environment(\.toolbarVerticalEdge) private var edge
@@ -24,6 +30,7 @@ struct VerticalBarReader<Content: View>: View {
 
         var body: some View { content(edge) }
     }
+    #endif
 }
 
 extension View {

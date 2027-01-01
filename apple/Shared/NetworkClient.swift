@@ -275,6 +275,8 @@ struct NetworkInfo: Codable, Sendable {
     /// Whether it sends Lobby alerts, the `lobby` choice in `PUT /me/push`. Left out by networks without
     /// them.
     var lobbyAlerts: Bool? = nil
+    /// Whether it takes end-to-end encrypted chats (NetworkChats). Left out by networks from before them.
+    var chats: Bool? = nil
     /// Whether it keeps the diagnostics members choose to send (`Diagnostics`). Left out by networks that keep none.
     var diagnostics: Bool? = nil
     /// Whether the network's own passkeys are off, for the Fatline one. Left out by networks where they work.
@@ -1041,13 +1043,53 @@ struct NetworkClient: Sendable {
     func lobbyLive(scope: String? = nil) throws -> URLSessionWebSocketTask {
         try approvals.refuse(membership.host)
         guard let token = membership.token else { throw NetworkError.notSignedIn }
-        var address = URLComponents(url: base.appending(path: "lobby/live"), resolvingAgainstBaseURL: false)!
-        if let scope { address.queryItems = [URLQueryItem(name: "scope", value: scope)] }
+        // Chats have a socket of their own, which works with the Lobby off.
+        let chats = scope == "chats"
+        var address = URLComponents(url: base.appending(path: chats ? "chats/live" : "lobby/live"), resolvingAgainstBaseURL: false)!
+        if let scope, !chats { address.queryItems = [URLQueryItem(name: "scope", value: scope)] }
         address.scheme = address.scheme == "http" ? "ws" : "wss"
         var request = URLRequest(url: address.url!)
         Self.identify(&request)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "authorization")
         return URLSession.shared.webSocketTask(with: request)
+    }
+
+    // MARK: Chats
+
+    /// `PUT /chats/key`: the key this device's messages are sealed for.
+    func setChatKey(_ key: ChatKey, now: Int64) async throws {
+        let signer = try membership.signingKey
+        let text = ChatCrypto.keyText(host: membership.host, fid: membership.fid, key: signer.publicKey.rawRepresentation.hex, chat: key.publicKey, issued: now)
+        try await expectNoContent("PUT", "chats/key", json: ["chat": key.publicKey.base64URL, "issued": now,
+                                                             "signature": try signer.signature(for: Data(text.utf8)).hex])
+    }
+
+    /// `GET /chats/keys`: these members' devices that can read chats, as the network lists them. Not checked here.
+    func chatDevices(_ fids: [UInt64]) async throws -> [UInt64: [ChatDevice]] {
+        struct Answer: Decodable {
+            struct Member: Decodable { let fid: UInt64; let devices: [ChatDevice] }
+            let members: [Member]
+        }
+        let answer: Answer = try await call("GET", "chats/keys", query: [URLQueryItem(name: "fids", value: fids.map(String.init).joined(separator: ","))])
+        return Dictionary(answer.members.map { ($0.fid, $0.devices) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    struct ChatPage: Decodable, Sendable {
+        let messages: [SealedChatMessage]
+        let more: Bool
+    }
+
+    /// `GET /chats/messages`: what was sealed for this device after `after`.
+    func chatMessages(after: Int64) async throws -> ChatPage {
+        try await call("GET", "chats/messages", query: [URLQueryItem(name: "after", value: String(after))])
+    }
+
+    /// `POST /chats/messages`, with what `ChatCrypto.seal` made. `quiet` notifies nobody, for a reaction or an unsend.
+    func sendChat(_ sealed: [String: any Sendable], quiet: Bool) async throws {
+        struct Answer: Decodable { let seq: Int64 }
+        var body: [String: Any] = sealed
+        if quiet { body["quiet"] = true }
+        let _: Answer = try await call("POST", "chats/messages", json: body)
     }
 
     /// You watched a story, for its author's Seen by. Your own records nothing.

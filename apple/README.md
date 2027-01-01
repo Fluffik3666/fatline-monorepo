@@ -4,11 +4,11 @@ A SwiftUI app in one Xcode project. [`Shared`](Shared) holds the network client,
 
 ## Which networks it opens
 
-A copy you build opens any network. The one on TestFlight is Fatline's own build, and only opens networks Fatline has approved. It needs iOS 27 or later.
+A copy you build opens any network. The one on TestFlight is Fatline's own build, and only opens networks Fatline has approved. A copy you build needs iOS 26.2 or later.
 
 ## Build it
 
-You need a Mac with Xcode 27.2 and an Apple Developer account, because the app keeps its keys in the Keychain, which needs a signed build. Everything below runs from this folder.
+You need a Mac with Xcode 26.4 or later and an Apple Developer account, because the app keeps its keys in the Keychain, which needs a signed build. Everything below runs from this folder.
 
 ```bash
 cp Signing.local.example.xcconfig Signing.local.xcconfig
@@ -39,7 +39,7 @@ From Safari, Photos or a text selection, choose Fatline from Share. Change the n
 
 ## Test it
 
-Replace `SIMULATOR_NAME` with an iOS 27 simulator from `xcrun simctl list devices`. This also runs the UI tests, including the offline Home restore. The five-launch benchmark runs during performance and release checks. To include it locally, prefix the command with `TEST_RUNNER_FATLINE_LAUNCH_BENCH=1`.
+Replace `SIMULATOR_NAME` with an iOS 26.4 or later simulator from `xcrun simctl list devices`. This also runs the UI tests, including the offline Home restore. The five-launch benchmark runs during performance and release checks. To include it locally, prefix the command with `TEST_RUNNER_FATLINE_LAUNCH_BENCH=1`.
 
 ```bash
 xcodebuild test -project Fatline.xcodeproj -scheme iPhone -destination 'platform=iOS Simulator,name=SIMULATOR_NAME'

@@ -106,6 +106,8 @@ export async function network(context: Context, viewer: Viewer, request?: Reques
     // The Lobby, where it's open, and that it can send Lobby alerts (docs/NETWORK.md, Notifications).
     ...(lobby ? { lobby: true, lobbyAlerts: true } : {}),
     ...(lobby && context.env.LOBBY_HUB ? { lobbyLive: true } : {}),
+    // End-to-end encrypted chats, which every network takes (docs/NETWORK.md, Chats).
+    chats: true,
     // Apps check it before offering to approve a browser.
     web: true,
     // The app offers Share Diagnostics only on a network that keeps them.

@@ -31,7 +31,7 @@ final class NetworkImageTests: XCTestCase {
     func testShrinksALargePhotoAndDropsWhereItWasTaken() async throws {
         // The composer prepares large photos off the UI thread.
         let prepared = await Task.detached(priority: .utility) {
-            NetworkImage(data: Self.picture(width: 4000, height: 3000, type: .jpeg, located: true))
+            NetworkImage(data: NetworkImageTests.picture(width: 4000, height: 3000, type: .jpeg, located: true))
         }.value
         let image = try XCTUnwrap(prepared)
         XCTAssertEqual(image.type, "image/jpeg")

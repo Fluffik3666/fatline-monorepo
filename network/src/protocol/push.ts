@@ -9,9 +9,10 @@ import { base64url, fromBase64url } from "./base64url.ts";
 /**
  * `seen` is never shown: it goes as a quiet push (the relay's `POST /quiet`), to say the member read
  * Activity on another device up to `time`, so this one can take those replies and mentions out of
- * Notification Center. `device` says a new device signed in as the member, on the ones they had.
+ * Notification Center. `device` says a new device signed in as the member, on the ones they had. `chat`
+ * says who sent a message in an end-to-end encrypted chat, and never what: the network can't read it.
  */
-export type NoteKind = "reply" | "mention" | "post" | "approved" | "request" | "joined" | "report" | "test" | "seen" | "lobby" | "device";
+export type NoteKind = "reply" | "mention" | "post" | "approved" | "request" | "joined" | "report" | "test" | "seen" | "lobby" | "device" | "chat";
 
 export interface Note {
   v: 1;
@@ -48,6 +49,8 @@ export interface Note {
   face?: string;
   /** The post's first picture, as `/media/{id}/display?e=&s=`. Left out without one, and for several posts in one note. */
   picture?: string;
+  /** For `chat` only: more than two people are in it. */
+  group?: true;
   /** For `reply` only: it replies to the device owner's story, not to a post (docs/NETWORK.md, Stories). */
   story?: true;
   /**

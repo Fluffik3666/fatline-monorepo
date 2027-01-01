@@ -8,6 +8,7 @@ import { oldCounts } from "./daily.ts";
 import { sendDigests } from "./push.ts";
 import { expireStories, expireStoryReplies } from "./stories.ts";
 import { expireLobbyStatements } from "./lobby.ts";
+import { expireChatStatements } from "./chats.ts";
 
 const DAY = 24 * 60 * 60;
 /** Runs every hour. */
@@ -23,6 +24,7 @@ export async function hourly(context: Context) {
     context.db.prepare("DELETE FROM admin_sessions WHERE expires < ?").bind(context.now),
     oldCounts(context),
     ...expireLobbyStatements(context),
+    ...expireChatStatements(context),
     // Timestamps more than a day old are refused anyway, so two days is enough to stop a deleted post coming back.
     context.db.prepare("DELETE FROM removed WHERE removed < ?").bind(context.now - 2 * DAY),
   ]);

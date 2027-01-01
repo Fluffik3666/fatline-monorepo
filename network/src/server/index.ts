@@ -24,6 +24,7 @@ import { ensureSchema, ensureSchemaWith } from "./schema.ts";
 import { reportError } from "./errors.ts";
 import { readPerf, reportPerf, reportPerfStacks } from "./perf.ts";
 import * as lobby from "./lobby.ts";
+import * as chats from "./chats.ts";
 import { fontResponse, inviteCard } from "./invite.ts";
 import { settings, settingValue } from "./store.ts";
 import { serveIcon } from "./icon.ts";
@@ -156,6 +157,12 @@ const routes: Route[] = [
   { method: "POST", path: /^\/lobby$/, who: "member", features: true, limit: "MESSAGES", handler: (c, r, _m, v) => lobby.say(c, v, r) },
   // Typing, said every few seconds while someone types: not MESSAGES', which lines and posts share.
   { method: "POST", path: /^\/lobby\/typing$/, who: "member", features: true, handler: (c, _r, _m, v) => lobby.typing(c, v) },
+  // Chats (chats.ts), end-to-end encrypted: keys, sealed messages, and a socket that says when to read.
+  { method: "PUT", path: /^\/chats\/key$/, who: "member", handler: (c, r, _m, v) => chats.setKey(c, v, r) },
+  { method: "GET", path: /^\/chats\/keys$/, who: "member", handler: (c, r) => chats.keys(c, r) },
+  { method: "GET", path: /^\/chats\/messages$/, who: "member", handler: (c, r, _m, v) => chats.messages(c, v, r) },
+  { method: "POST", path: /^\/chats\/messages$/, who: "member", limit: "MESSAGES", handler: (c, r, _m, v) => chats.send(c, v, r) },
+  { method: "GET", path: /^\/chats\/live$/, who: "member", handler: (c, r, _m, v) => chats.live(c, v, r) },
   { method: "GET", path: new RegExp(`^/members/${FID}/posts$`), who: "member", handler: (c, r, m, v) => members.memberPosts(c, v, m[1]!, r) },
   { method: "GET", path: /^\/members$/, who: "member", ahead: "people", handler: (c, r, _m, v) => members.members(c, v, r) },
   { method: "GET", path: new RegExp(`^/keys/${KEY}$`), who: "member", handler: (c, _r, m) => members.keyApproval(c, m[1]!.toLowerCase()) },
