@@ -15,6 +15,8 @@ export const DAILY = {
   writes: 5000,
   /** Pictures. A post takes two at most, so 25 posts with pictures. */
   uploads: 50,
+  /** Sealed photos and voice messages in chats, and backups of them (chats.ts). */
+  chatfiles: 200,
   reports: 20,
   /** Test notifications from Debug, each one relay call. */
   tests: 20,

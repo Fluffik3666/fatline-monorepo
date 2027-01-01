@@ -162,6 +162,13 @@ const routes: Route[] = [
   { method: "GET", path: /^\/chats\/keys$/, who: "member", handler: (c, r) => chats.keys(c, r) },
   { method: "GET", path: /^\/chats\/messages$/, who: "member", handler: (c, r, _m, v) => chats.messages(c, v, r) },
   { method: "POST", path: /^\/chats\/messages$/, who: "member", limit: "MESSAGES", handler: (c, r, _m, v) => chats.send(c, v, r) },
+  // Said every few seconds while someone types, as in the Lobby.
+  { method: "POST", path: new RegExp(`^/chats/${KEY}/typing$`), who: "member", handler: (c, _r, m, v) => chats.typing(c, v, m[1]!.toLowerCase()) },
+  { method: "POST", path: /^\/chats\/files$/, who: "member", limit: "MESSAGES", handler: (c, r, _m, v) => chats.putFile(c, v, r) },
+  { method: "GET", path: /^\/chats\/files\/([A-Za-z0-9_-]{22})$/, who: "member", handler: (c, _r, m) => chats.getFile(c, m[1]!) },
+  { method: "PUT", path: /^\/chats\/backup$/, who: "member", limit: "MESSAGES", handler: (c, r, _m, v) => chats.putBackup(c, v, r) },
+  { method: "GET", path: /^\/chats\/backup$/, who: "member", handler: (c, _r, _m, v) => chats.getBackup(c, v) },
+  { method: "DELETE", path: /^\/chats\/backup$/, who: "member", daily: "free", handler: (c, _r, _m, v) => chats.deleteBackup(c, v) },
   { method: "GET", path: /^\/chats\/live$/, who: "member", handler: (c, r, _m, v) => chats.live(c, v, r) },
   { method: "GET", path: new RegExp(`^/members/${FID}/posts$`), who: "member", handler: (c, r, m, v) => members.memberPosts(c, v, m[1]!, r) },
   { method: "GET", path: /^\/members$/, who: "member", ahead: "people", handler: (c, r, _m, v) => members.members(c, v, r) },

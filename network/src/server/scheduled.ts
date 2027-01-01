@@ -8,7 +8,7 @@ import { oldCounts } from "./daily.ts";
 import { sendDigests } from "./push.ts";
 import { expireStories, expireStoryReplies } from "./stories.ts";
 import { expireLobbyStatements } from "./lobby.ts";
-import { expireChatStatements } from "./chats.ts";
+import { collectChatFiles, expireChatStatements } from "./chats.ts";
 
 const DAY = 24 * 60 * 60;
 /** Runs every hour. */
@@ -30,6 +30,7 @@ export async function hourly(context: Context) {
   ]);
   await sendOutbox(context, true).catch((error) => console.error("telling the account service failed", String(error)));
   await collect(context);
+  await collectChatFiles(context).catch((error) => console.error("clearing chat files failed", String(error)));
   await retryLoops(context);
 }
 

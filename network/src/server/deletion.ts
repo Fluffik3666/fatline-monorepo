@@ -69,6 +69,10 @@ export function removalStatements(context: Context, fid: number, options: { bloc
     db.prepare("DELETE FROM chat_messages WHERE fid = ?").bind(fid),
     db.prepare("DELETE FROM chat_members WHERE fid = ?").bind(fid),
     db.prepare("DELETE FROM chat_keys WHERE fid = ?").bind(fid),
+    // The hourly job takes these out of the bucket, then the rows go (chats.ts, collectChatFiles).
+    db.prepare("UPDATE chat_files SET expires = 0 WHERE fid = ?").bind(fid),
+    db.prepare("INSERT INTO chat_files (id, fid, expires) SELECT id, fid, 0 FROM chat_backups WHERE fid = ?").bind(fid),
+    db.prepare("DELETE FROM chat_backups WHERE fid = ?").bind(fid),
     db.prepare("DELETE FROM mutes WHERE fid = ? OR muted = ?").bind(fid, fid),
     db.prepare("DELETE FROM reports WHERE fid = ?").bind(fid),
     db.prepare("UPDATE network_keys SET revoked = ? WHERE fid = ? AND revoked IS NULL").bind(context.now, fid),

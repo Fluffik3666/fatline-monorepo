@@ -332,15 +332,38 @@ export class NetworkClient {
    * the network can't tell. The iPhone app's tests open real ones (ChatCryptoTests).
    */
   sendChat(members: number[], sealed: { id: string; secret: string; body: Uint8Array; wraps: Record<string, string> },
-    change: { time?: number; quiet?: boolean; signature?: string } = {}) {
+    change: { time?: number; quiet?: boolean; signature?: string; keep?: number } = {}) {
     const { networkKey } = this.membership;
     const time = change.time ?? Math.floor(this.now().getTime() / 1000);
     const header = { chat: chatID(this.host, members), id: sealed.id, fid: this.fid, key: toHex(networkKey.publicKey), time, secret: sealed.secret };
     return this.request<{ seq: number }>("POST", "/chats/messages", { json: {
       members, id: sealed.id, time, secret: sealed.secret, body: base64url(sealed.body), wraps: sealed.wraps,
       signature: change.signature ?? networkKey.signText(chatMessageText(this.host, header, sealed.body)),
-      ...(change.quiet ? { quiet: true } : {}),
+      ...(change.quiet ? { quiet: true } : {}), ...(change.keep === undefined ? {} : { keep: change.keep }),
     } });
+  }
+
+  async chatTyping(chat: string) {
+    await this.request("POST", `/chats/${chat}/typing`);
+  }
+
+  putChatFile(bytes: Uint8Array, keep?: number) {
+    return this.request<{ id: string }>("POST", `/chats/files${keep === undefined ? "" : `?keep=${keep}`}`, { bytes });
+  }
+
+  async putChatBackup(bytes: Uint8Array) {
+    await this.request("PUT", "/chats/backup", { bytes });
+  }
+
+  async deleteChatBackup() {
+    await this.request("DELETE", "/chats/backup");
+  }
+
+  /** A sealed file by its ID, or this person's backup. */
+  async chatBytes(id?: string): Promise<Uint8Array> {
+    const response = await this.fetch("GET", id === undefined ? "/chats/backup" : `/chats/files/${id}`, {});
+    if (!response.ok) throw new NetworkError(response.status, await readJSON(response));
+    return new Uint8Array(await response.arrayBuffer());
   }
 
   /** GET /chats/live: a WebSocket that says "new" when a chat of this person's has a message. */

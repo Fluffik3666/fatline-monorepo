@@ -797,8 +797,12 @@ End-to-end encrypted conversations between 2 and 16 members. Only their devices 
 | --- | --- |
 | `PUT /chats/key` | `{ "chat", "issued", "signature" }`: the public key this device's messages are sealed for from now on. `403` for a browser a phone signed in |
 | `GET /chats/keys?fids=1,2` | `{ "members": [{ "fid", "username", "devices": [Device] }] }`, for up to 16 members. A Device is `{ "key", "deviceKey", "approved", "approval", "chat", "issued", "signature" }`: its network key, how that was [approved](#network-key-approval), and its chat key |
-| `POST /chats/messages` | `{ "members", "id", "time", "secret", "body", "signature", "wraps", "quiet"? }`. Answers `201 { "seq" }`. The same `id` from the same key again is kept once |
+| `POST /chats/messages` | `{ "members", "id", "time", "secret", "body", "signature", "wraps", "quiet"?, "keep"? }`. `keep` is how many seconds the network holds it, from 60 to its 30 days. Answers `201 { "seq" }`. The same `id` from the same key again is kept once |
 | `GET /chats/messages?after=` | `{ "messages": [Message], "more" }`: up to 50 sealed for the device asking, after `seq`, oldest first, without people you muted. Each has `seq`, `chat`, `members`, `id`, `fid`, `key`, `time`, `secret`, `body`, `signature`, `sender` (`deviceKey`, `approved`, `approval`), and `wrap`, this device's alone |
+| `POST /chats/{chat}/typing` | You're typing. The chat's other members hear it on their live sockets, as `typing <chat> <fid>`, and it's kept nowhere. Answers `204` |
+| `POST /chats/files?keep=` | A [sealed file](#files-in-chats), up to 11 MB. Answers `201 { "id" }`. 200 a day, counted with backups |
+| `GET /chats/files/{id}` | Its bytes, for any member with the ID, or `404` once it's gone |
+| `PUT`, `GET`, `DELETE /chats/backup` | Your one [backup](#backups), up to 15 MB. A new one takes the last one's place |
 | `GET /chats/live` | A WebSocket that says `new` when a chat of yours has a message. Otherwise like [the live room](#the-live-room), and there with the Lobby off |
 
 Bytes are base64url without padding, and keys, hashes, IDs and signatures `0x` hex. The network deletes a message after 30 days, and with its sender's account.
@@ -848,6 +852,14 @@ body: 0x<SHA-256 of body>
 ```
 
 A reader checks the chat's ID, the approval of the sender's key, the signature, the secret's hash and the words, in that order, and shows nothing of a message that fails any.
+
+### Files in chats
+
+A photo or voice message is sealed on the sender's device with AES-256-GCM under a key made for it alone, after padding as for words, to a multiple of 32 KB. Its associated data is `Fatline chat file`. It goes up first, and the message carries `file`: its `id`, `key`, the SHA-256 of its sealed bytes as `hash`, and its `type`, size and length. A reader checks the hash before opening it. The network can't tell whose chat a file is from, or what it is.
+
+### Backups
+
+An app can leave one sealed copy of a member's chats for their next phone. Its key is HKDF-SHA256 of a 20-byte random recovery code, with `<host> <fid>` as salt and `Fatline chat backup` as info. Only the member has the code: the network can't open a backup, and nobody can recover one without it. It holds words, not photos or voice messages, leaves out messages that disappear, and never lists the member's own devices as trusted. A dishonest network could hand back an older backup than the newest.
 
 ### Whose devices
 

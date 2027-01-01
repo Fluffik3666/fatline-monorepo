@@ -491,6 +491,19 @@ export const MIGRATIONS: string[][] = [
     "CREATE INDEX chat_messages_by_added ON chat_messages (added)",
     "ALTER TABLE push_targets ADD COLUMN chats INTEGER NOT NULL DEFAULT 0",
   ],
+  // 64: When a message goes, sooner than its 30 days where its chat deletes them. `chat_files` is the sealed
+  // photos and voice messages in the bucket, whose keys are only in the messages, and `chat_backups` each
+  // member's one sealed copy of their chats, whose `id` names it there. Each ID is a random one.
+  [
+    "ALTER TABLE chat_messages ADD COLUMN expires INTEGER NOT NULL DEFAULT 0",
+    "UPDATE chat_messages SET expires = added + 2592000",
+    "DROP INDEX chat_messages_by_added",
+    "CREATE INDEX chat_messages_by_expires ON chat_messages (expires)",
+    "CREATE TABLE chat_files (id TEXT PRIMARY KEY, fid INTEGER NOT NULL, expires INTEGER NOT NULL)",
+    "CREATE INDEX chat_files_by_fid ON chat_files (fid)",
+    "CREATE INDEX chat_files_by_expires ON chat_files (expires)",
+    "CREATE TABLE chat_backups (fid INTEGER PRIMARY KEY, id TEXT NOT NULL, bytes INTEGER NOT NULL, made INTEGER NOT NULL)",
+  ],
 ];
 
 /** The version of a database with everything in it. */
