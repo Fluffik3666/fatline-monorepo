@@ -3484,6 +3484,8 @@ final class NetworkModel {
     private static func forgetAll() {
         NetworkBookmarks().forget()
         ShareDestination.sync([], selected: nil)
+        // Chat keys and recovery codes outlast the app in the Keychain, so each network's go by name first.
+        for membership in (try? NetworkKeychain.memberships.load()) ?? [] { ChatStore.forget(membership.host) }
         try? NetworkKeychain.memberships.remove()
         NetworkCheckedKeys.shared.forgetAll()
         KeptNetwork.shared.forgetAll()

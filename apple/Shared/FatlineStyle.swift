@@ -6,27 +6,25 @@ extension Color {
 }
 
 enum FatlineStyle {
-    // Linear's palette: a near-black and a white paper, cool gray ink, and one indigo. Indigo is for primary
-    // actions, selection and unread only; the web app uses the same values.
-    static let paper = adaptive(light: 0xFFFFFF, dark: 0x08090A)
-    static let ink = adaptive(light: 0x1B1C1E, dark: 0xF7F8F8)
-    static let secondary = adaptive(light: 0x5E6068, dark: 0x9CA0A8)
-    /// Reply and Like and their counts: a step quieter than `secondary`. Dark 5.0:1 on paper and 4.6:1 on
-    /// `quiet`; light 5.0:1 on paper and 4.6:1 on `quiet` (the spec's #6F717A was 4.46:1 on `quiet`, so it is
-    /// nudged to #6D6F78).
-    static let tertiary = adaptive(light: 0x6D6F78, dark: 0x7C8088)
-    /// Fills: the primary button, a selected tab, a story ring, an unread dot. White on it is 4.7:1. As text it
-    /// is 4.2:1 on dark paper, so text uses `accentText`.
-    static let action = adaptive(light: 0x5E6AD2, dark: 0x5E6AD2)
+    // The owner's mockup's palette, as on the web: white paper, zinc ink and grays, and one blue, for primary
+    // actions, selection and unread. The mockup is light alone, so the dark values here are the same zinc turned over.
+    static let paper = adaptive(light: 0xFFFFFF, dark: 0x111113)
+    static let ink = adaptive(light: 0x18181B, dark: 0xF4F4F5)
+    static let secondary = adaptive(light: 0x63636B, dark: 0xA1A1AA)
+    /// Reply and Like and their counts: 5.9:1 on paper in both, and over 5:1 on `quiet`.
+    static let tertiary = adaptive(light: 0x63636B, dark: 0x8F8F98)
+    /// Fills: the primary button, a selected tab, a story ring, an unread dot. White on it is 5.5:1. As text
+    /// it is too dark for dark paper, so text uses `accentText`.
+    static let action = adaptive(light: 0x2F5BEA, dark: 0x2F5BEA)
     static let actionInk = adaptive(light: 0xFFFFFF, dark: 0xFFFFFF)
-    /// An @mention in a post: indigo as text. 6.3:1 on paper in light, 7.3:1 in dark.
-    static let mention = adaptive(light: 0x4B56B8, dark: 0x8C96F0)
-    /// Indigo where it is words, such as a link, Show more or a reply count: `mention`'s values, so it keeps
+    /// An @mention in a post: the blue as text. 5.5:1 on paper in light, 7.9:1 in dark.
+    static let mention = adaptive(light: 0x2F5BEA, dark: 0x8AA4FF)
+    /// Blue where it is words, such as a link, Show more or a reply count: `mention`'s values, so it keeps
     /// 4.5:1 on paper and on `quiet` in both appearances, where `action` does not.
     static let accentText = mention
-    static let quiet = adaptive(light: 0xF4F5F8, dark: 0x141516)
-    static let line = adaptive(light: 0xE9E8EA, dark: 0x1F2023)
-    static let outline = adaptive(light: 0xD4D5D9, dark: 0x2E2F34)
+    static let quiet = adaptive(light: 0xF4F4F5, dark: 0x1C1C1F)
+    static let line = adaptive(light: 0xE5E5E8, dark: 0x2A2A2E)
+    static let outline = adaptive(light: 0xE5E5E8, dark: 0x3F3F46)
     static let danger = Color(uiColor: .systemRed)
 
     /// A hairline just inside every avatar, so a white picture doesn't melt into the paper.
@@ -321,14 +319,14 @@ enum FatlineStyle {
     static let storyRing: CGFloat = 2
     static let storyRingGap: CGFloat = 2
     static let storyFace = profilePictureSize - 2 * (storyRing + storyRingGap)
-    /// A text story's one indigo, with paper text, whatever the app's appearance. A caption sits on near-black
+    /// A text story's one blue, with paper text, whatever the app's appearance. A caption sits on near-black
     /// over a picture.
-    static let storyPaper = Color(platform: rgb(0x2B3070))
+    static let storyPaper = Color(platform: rgb(0x1E3A9E))
     static let storyText = Color(platform: rgb(0xF7F8F8))
     static let storyCaption = Color(platform: rgb(0x08090A)).opacity(0.72)
 
     /// A story you liked, and a liker in Seen by: pink, so it stands out on the viewer's dark glass, where
-    /// the app's indigo disappears.
+    /// the app's blue disappears.
     static let storyLiked = Color(platform: .systemPink)
     /// A viewer's progress bars, one per story: their height and the gap between them.
     static let storyBar: CGFloat = 2
