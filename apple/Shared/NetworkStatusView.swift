@@ -14,7 +14,7 @@ struct NetworkStatusView: View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             VStack(spacing: 0) {
-                RoundedRectangle(cornerRadius: 16) // layout-ok: the empty mark, a 64 tile at the mark's ratio
+                RoundedRectangle(cornerRadius: 14) // layout-ok: the empty mark, a 64 tile at the mark's ratio
                     .strokeBorder(FatlineStyle.outline, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                     .frame(width: 64, height: 64) // layout-ok: as on the join result
                     .overlay {

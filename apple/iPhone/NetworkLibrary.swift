@@ -107,7 +107,7 @@ struct BookmarkNotice: View {
             .padding(.horizontal, FatlineStyle.gutter)
             .frame(minHeight: FatlineStyle.buttonHitHeight)
             .foregroundStyle(FatlineStyle.actionInk)
-            .background(FatlineStyle.action, in: Capsule())
+            .background(FatlineStyle.action, in: RoundedRectangle(cornerRadius: FatlineStyle.cardRadius, style: .continuous))
             .task(id: change.id) {
                 do { try await Task.sleep(for: .seconds(4)) } catch { return }
                 model.bookmarks.dismiss(change.id)

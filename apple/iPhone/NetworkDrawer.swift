@@ -374,7 +374,7 @@ struct DrawerTabRow: View {
 
     var body: some View {
         ZStack {
-            Capsule().fill(FatlineStyle.quiet)
+            RoundedRectangle(cornerRadius: FatlineStyle.cardRadius, style: .continuous).fill(FatlineStyle.quiet)
                 .frame(width: pillSize.width, height: pillSize.height)
                 .position(x: pillX, y: Self.mid)
                 .opacity(lifted ? 0 : 1)
@@ -388,7 +388,7 @@ struct DrawerTabRow: View {
                 if lifted {
                     Color.clear
                         .frame(width: pillSize.width, height: pillSize.height)
-                        .glassEffect(.regular.interactive(), in: .capsule)
+                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: FatlineStyle.cardRadius, style: .continuous))
                         .glassEffectTransition(.materialize)
                         .position(x: pillX, y: Self.mid)
                 }
@@ -485,7 +485,7 @@ struct DrawerTabRow: View {
     }
 
     @ViewBuilder private func pillMask(inverted: Bool) -> some View {
-        let pill = Capsule()
+        let pill = RoundedRectangle(cornerRadius: FatlineStyle.cardRadius, style: .continuous)
             .frame(width: pillSize.width, height: pillSize.height)
             .position(x: pillX, y: Self.mid)
         if inverted {

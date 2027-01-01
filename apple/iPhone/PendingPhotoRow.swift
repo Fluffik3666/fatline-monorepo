@@ -46,7 +46,7 @@ struct PendingPhotoRow: View {
                                 .foregroundStyle(FatlineStyle.actionInk)
                                 .padding(.horizontal, FatlineStyle.rowPadding)
                                 .frame(height: FatlineStyle.compactButtonHeight)
-                                .background(FatlineStyle.action, in: .capsule)
+                                .background(FatlineStyle.action, in: .rect(cornerRadius: FatlineStyle.cardRadius, style: .continuous))
                         }
                         .buttonStyle(FatlinePress())
                         Button(action: delete) {
@@ -55,7 +55,7 @@ struct PendingPhotoRow: View {
                                 .foregroundStyle(FatlineStyle.ink)
                                 .padding(.horizontal, FatlineStyle.rowPadding)
                                 .frame(height: FatlineStyle.compactButtonHeight)
-                                .background(FatlineStyle.quiet, in: .capsule)
+                                .background(FatlineStyle.quiet, in: .rect(cornerRadius: FatlineStyle.cardRadius, style: .continuous))
                         }
                         .buttonStyle(FatlinePress())
                     }

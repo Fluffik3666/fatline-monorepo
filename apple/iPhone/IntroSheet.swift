@@ -127,9 +127,9 @@ struct IntroSheet: View {
                     .font(FatlineStyle.bodyStrong)
                     .foregroundStyle(FatlineStyle.actionInk)
                     .frame(maxWidth: .infinity, minHeight: Self.primaryHeight)
-                    .background(FatlineStyle.action, in: .capsule)
+                    .background(FatlineStyle.action, in: .rect(cornerRadius: FatlineStyle.cardRadius, style: .continuous))
                     .opacity(working ? 0.6 : 1)
-                    .contentShape(.capsule)
+                    .contentShape(.rect(cornerRadius: FatlineStyle.cardRadius, style: .continuous))
             }
             .buttonStyle(PressFade())
             .accessibilityIdentifier("intro-primary")
@@ -139,7 +139,7 @@ struct IntroSheet: View {
                         .font(FatlineStyle.bodyStrong)
                         .foregroundStyle(FatlineStyle.ink)
                         .frame(maxWidth: .infinity, minHeight: FatlineStyle.buttonHitHeight)
-                        .contentShape(.capsule)
+                        .contentShape(.rect(cornerRadius: FatlineStyle.cardRadius, style: .continuous))
                 }
                 .buttonStyle(PressFade())
                 .accessibilityIdentifier("intro-secondary")

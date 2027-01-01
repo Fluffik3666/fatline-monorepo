@@ -133,7 +133,7 @@ struct NetworkFacesRow: View {
                 .padding(.leading, -FatlineStyle.faceRing)
                 Text(open ? "Hide replies" : count == 1 ? "1 reply" : "\(count) replies")
                     .font(FatlineStyle.postStrong)
-                    .foregroundStyle(FatlineStyle.action)
+                    .foregroundStyle(FatlineStyle.accentText)
                     .contentTransition(.opacity)
             }
             .frame(maxWidth: .infinity, minHeight: FatlineStyle.showMoreHeight, alignment: .leading)
@@ -187,7 +187,7 @@ struct NetworkShowMoreRow: View {
         Button(action: action) {
             Text("Show more")
                 .font(FatlineStyle.postStrong)
-                .foregroundStyle(FatlineStyle.action)
+                .foregroundStyle(FatlineStyle.accentText)
                 .frame(maxWidth: .infinity, minHeight: FatlineStyle.showMoreHeight, alignment: .leading)
                 .padding(.leading, FatlineStyle.textColumn)
                 .contentShape(.rect)

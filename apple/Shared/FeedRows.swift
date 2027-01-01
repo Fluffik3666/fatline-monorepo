@@ -906,8 +906,8 @@ struct CastRow: View {
                     .lineLimit((url.host()?.count ?? 0) > 30 ? nil : 2)
                     .truncationMode(.tail)
             }
-            .tint(FatlineStyle.action)
-            .foregroundStyle(FatlineStyle.action)
+            .tint(FatlineStyle.accentText)
+            .foregroundStyle(FatlineStyle.accentText)
         }
         if let quote = cast.quote {
             QuoteCard(quote: quote, mediaHost: cast.mediaHost, highlighted: highlighted)

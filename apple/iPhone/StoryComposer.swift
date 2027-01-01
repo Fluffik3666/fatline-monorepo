@@ -538,7 +538,7 @@ struct StoryComposer: View {
                     .foregroundStyle(canShare ? FatlineStyle.actionInk : FatlineStyle.secondary)
                     .padding(.horizontal, FatlineStyle.gutter)
                     .frame(height: FatlineStyle.buttonHitHeight)
-                    .background(canShare ? FatlineStyle.action : FatlineStyle.quiet, in: .capsule)
+                    .background(canShare ? FatlineStyle.action : FatlineStyle.quiet, in: .rect(cornerRadius: FatlineStyle.cardRadius, style: .continuous))
                     .opacity(sending ? 0.6 : 1) // layout-ok: dimmed while posting, as composerHeader does
             }
             .buttonStyle(.plain)
