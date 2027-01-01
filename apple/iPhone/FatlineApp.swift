@@ -211,7 +211,7 @@ private struct Composer: View {
                 GettingStarted()
             }
         }
-        .tint(FatlineStyle.action)
+        .tint(FatlineStyle.accentText)
         // A network's feed counts as read only while the app is active with nothing over it.
         .onChange(of: scenePhase == .active && !addingNetwork, initial: true) { _, inFront in
             networks.appInFront = inFront
