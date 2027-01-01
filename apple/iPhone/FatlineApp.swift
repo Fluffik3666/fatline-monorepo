@@ -211,7 +211,7 @@ private struct Composer: View {
                 GettingStarted()
             }
         }
-        .tint(FatlineStyle.action)
+        .tint(FatlineStyle.accentText)
         // A network's feed counts as read only while the app is active with nothing over it.
         .onChange(of: scenePhase == .active && !addingNetwork, initial: true) { _, inFront in
             networks.appInFront = inFront
@@ -309,6 +309,7 @@ private struct Composer: View {
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else {
                 if phase == .background {
+                    AppLock.shared.lock()
                     PollRestart.feed.wentToBackground()
                     PollRestart.lobbyBar.wentToBackground()
                 }
@@ -321,6 +322,8 @@ private struct Composer: View {
             SwitcherCover.hide()
             Task { await builds.runIfDue() }
         }
+        .onChange(of: scenePhase == .active, initial: true) { _, active in LockWindow.update(active: active) }
+        .onChange(of: AppLock.shared.coversApp) { LockWindow.update(active: scenePhase == .active) }
         .task(id: SwitcherMark(host: covered?.host, icon: covered?.icon(dark: colorScheme == .dark), rule: covered?.screenshotRule)) {
             await SwitcherCover.prepare(for: covered)
         }

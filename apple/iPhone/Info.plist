@@ -40,7 +40,9 @@
         <string>remote-notification</string>
     </array>
     <key>NSCameraUsageDescription</key>
-    <string>In-app camera for stories.</string>
+    <string>In-app camera for stories, and for scanning a friend’s safety code.</string>
+    <key>NSFaceIDUsageDescription</key>
+    <string>Opens what you’ve chosen to lock.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>Fatline records voice messages while you hold a recording open in a chat.</string>
     <key>NSPhotoLibraryAddUsageDescription</key>

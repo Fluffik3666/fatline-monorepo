@@ -59,8 +59,8 @@ private struct NetworkRouteView: View {
             case .members: NetworkMembersView().tabBar().screenshotHiddenScreen(forNames: true)
             case .joined(let joins): NetworkJoinedView(joins: joins).tabBar().screenshotHiddenScreen(forNames: true)
             case .lobby: NetworkLobbyView().tabBar().screenshotHiddenScreen()
-            case .chats: ChatsView(open: open).tabBar().screenshotHiddenScreen()
-            case .chat(let id): ChatView(id: id).screenshotHiddenScreen()
+            case .chats: ChatsView(open: open).behindChatLock().tabBar().screenshotHiddenScreen()
+            case .chat(let id): ChatView(id: id).behindChatLock().screenshotHiddenScreen()
             case .library(saved: true): LibraryRouteView(saved: true, open: open).tabBar().screenshotHiddenScreen()
             case .library(saved: false): LibraryRouteView(saved: false, open: open).tabBar().screenshotHiddenScreen()
             }
@@ -88,7 +88,7 @@ private struct QuoteOpener: ViewModifier {
 
 /// Where Settings has gone.
 enum NetworkSettingsRoute: Hashable {
-    case profile, passkeys, notifications, muted, debug, checks, log, pushTest
+    case profile, passkeys, notifications, chats, muted, debug, checks, log, pushTest
 }
 
 /// A network's screens, or where it stands while the admin decides.
@@ -578,7 +578,7 @@ struct NetworkHome: View {
         NavigationStack(path: $chatPath) {
             Group {
                 // A network without chats has the Lobby alone.
-                if model.showsChats { ChatsView(open: { chatPath.append($0) }) } else { NetworkLobbyView(inTab: true) }
+                if model.showsChats { ChatsView(open: { chatPath.append($0) }).behindChatLock() } else { NetworkLobbyView(inTab: true) }
             }
                 .screenshotHiddenScreen()
                 .drawerTabRoom()
@@ -861,6 +861,7 @@ struct NetworkHome: View {
                 case .passkeys: NetworkPasskeysView(membership: membership)
                 case .notifications: NetworkNotificationsView(membership: membership)
                 case .muted: NetworkMutedView()
+                case .chats: ChatSettingsView()
                 case .debug:
                     DebugView(scope: membership.host, forgetNetworks: { model.forgetEverything() }) { next in
                         switch next {

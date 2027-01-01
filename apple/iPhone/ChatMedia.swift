@@ -253,6 +253,7 @@ struct NewEventView: View {
                 TextField("Where", text: $place, prompt: Text("Where (optional)"))
                 Section {} footer: { Text("Everyone in the chat can answer. Whoever’s going gets a reminder an hour before, made on their own iPhone.") }
             }
+            .fatlineForm()
             .navigationTitle("New event")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -311,6 +312,7 @@ struct ChatDetailsView: View {
                     }
                 }
             }
+            .fatlineForm()
             .navigationTitle("Chat settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -345,5 +347,15 @@ struct ChatDetailsView: View {
             if let made = UIImage(cgImage: image).jpegData(compressionQuality: quality), made.count <= ChatWords.maxPicture { return made }
         }
         return nil
+    }
+}
+
+extension View {
+    /// A system form on the app's own paper, its rows a step up from it.
+    func fatlineForm() -> some View {
+        listRowBackground(FatlineStyle.quiet)
+            .scrollContentBackground(.hidden)
+            .background(FatlineStyle.paper.ignoresSafeArea())
+            .foregroundStyle(FatlineStyle.ink)
     }
 }
