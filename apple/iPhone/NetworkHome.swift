@@ -25,8 +25,8 @@ enum NetworkRoute: Hashable {
     case lobby
     /// The network's chats, in iPhone Duo's split. Elsewhere they're the Chat tab.
     case chats
-    /// One chat, by its ID.
-    case chat(String)
+    /// One chat, by its ID, at one of its messages when a search found it.
+    case chat(String, at: String? = nil)
     /// Saved from the drawer, or Search from the top right. In iPhone Duo's split they're tabs.
     case library(saved: Bool)
 }
@@ -60,7 +60,7 @@ private struct NetworkRouteView: View {
             case .joined(let joins): NetworkJoinedView(joins: joins).tabBar().screenshotHiddenScreen(forNames: true)
             case .lobby: NetworkLobbyView().tabBar().screenshotHiddenScreen()
             case .chats: ChatsView(open: open).behindChatLock().tabBar().screenshotHiddenScreen()
-            case .chat(let id): ChatView(id: id).behindChatLock().screenshotHiddenScreen()
+            case .chat(let id, let line): ChatView(id: id, start: line).behindChatLock().screenshotHiddenScreen()
             case .library(saved: true): LibraryRouteView(saved: true, open: open).tabBar().screenshotHiddenScreen()
             case .library(saved: false): LibraryRouteView(saved: false, open: open).tabBar().screenshotHiddenScreen()
             }

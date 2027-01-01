@@ -63,19 +63,21 @@ struct ChatFile: Codable, Equatable, Hashable, Sendable {
 /// What a message says, once opened.
 struct ChatWords: Codable, Equatable, Sendable {
     enum Kind: String, Codable, Sendable {
-        case text, photo, voice, event
+        case text, photo, voice, event, poll
         /// About another message: one emoji, an answer to an event, how far someone read, or taking one back.
-        case reaction, rsvp, read, unsend
-        /// About the chat: its name and picture, and how long its messages last.
-        case group, timer
+        case reaction, rsvp, vote, edit, read, unsend
+        /// About the chat: its name and picture, how long its messages last, and the message pinned at its top.
+        case group, timer, pin
 
         /// Something said, which has a line of its own and notifies.
-        var isLine: Bool { [.text, .photo, .voice, .event].contains(self) }
+        var isLine: Bool { [.text, .photo, .voice, .event, .poll].contains(self) }
     }
 
     static let maxCharacters = 4_000
     static let maxName = 40
     static let maxEvent = 120
+    static let maxOptions = 10
+    static let maxOption = 80
     /// A group's picture goes inside the message, small, so a new phone's backup has it too.
     static let maxPicture = 8 * 1024
     /// What a chat's messages can last, in seconds: a day, a week, four weeks, or as long as you keep them.
@@ -95,6 +97,11 @@ struct ChatWords: Codable, Equatable, Sendable {
     /// How long after it's sent this message goes, or for `timer`, those after it will.
     var ttl: Int64? = nil
     var picture: Data? = nil
+    /// A poll's choices, and whether someone can pick more than one.
+    var options: [String]? = nil
+    var many: Bool? = nil
+    /// A vote's choices, by place, in order; empty to take yours back.
+    var picks: [Int]? = nil
 
     /// Whether an honest app could have sent this.
     var isSound: Bool {
@@ -104,6 +111,13 @@ struct ChatWords: Codable, Equatable, Sendable {
         case .photo: return file.map { $0.isSound && ChatFile.pictures.contains($0.type) } ?? false
         case .voice: return file.map { $0.isSound && $0.type == ChatFile.voice && ($0.seconds ?? 0) > 0 } ?? false
         case .event: return !text.isEmpty && text.count <= Self.maxEvent && (place?.count ?? 0) <= Self.maxEvent && (at ?? 0) > 0 && (at ?? 0) < 32_503_680_000
+        case .poll:
+            let options = options ?? []
+            return !text.isEmpty && text.count <= 300 && (2...Self.maxOptions).contains(options.count) && Set(options).count == options.count
+                && options.allSatisfy { !$0.isEmpty && $0.count <= Self.maxOption }
+        case .vote: return target != nil && picks.map { $0 == Set($0).sorted() && $0.allSatisfy { (0..<Self.maxOptions).contains($0) } } ?? false
+        case .edit: return target != nil && !text.isEmpty
+        case .pin: return target != nil && ["on", "off"].contains(text)
         case .reaction: return target != nil && text.count <= 1 && text.utf8.count <= 64
         case .rsvp: return target != nil && ["yes", "maybe", "no"].contains(text)
         case .read, .unsend: return target != nil

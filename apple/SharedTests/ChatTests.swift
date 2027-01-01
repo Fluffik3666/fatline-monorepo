@@ -546,4 +546,118 @@ final class ChatTests: XCTestCase {
         XCTAssertNil(SafetyQR.matches("https://example.com", digits))
         XCTAssertNotNil(SafetyQR.image(digits))
     }
+
+    // MARK: Polls, edits, pins and the rest
+
+    private func pair() async throws -> (NetworkChats, NetworkChats, String) {
+        let (mika, _, _) = try phone(3), (sana, _, _) = try phone(7)
+        for phone in [mika, sana] { await phone.refresh() }
+        return (mika, sana, mika.open(with: [7]))
+    }
+
+    func testAPollCountsEachPersonOnce() async throws {
+        let (mika, sana, id) = try await pair()
+        mika.send(poll: "Where?", options: ["Here", " ", "There"], many: false, in: id)
+        await mika.settled()
+        await sana.refresh()
+        let poll = try XCTUnwrap(sana.thread(id)?.lines.first)
+        XCTAssertEqual(poll.options, ["Here", "There"])
+        sana.vote(0, on: poll.id, in: id)
+        sana.vote(1, on: poll.id, in: id)
+        mika.vote(1, on: poll.id, in: id)
+        await sana.settled()
+        await mika.settled()
+        await mika.refresh()
+        XCTAssertEqual(mika.thread(id)?.lines.first?.votes, [3: [1], 7: [1]])
+        mika.vote(1, on: poll.id, in: id)
+        XCTAssertEqual(mika.thread(id)?.lines.first?.votes, [7: [1]], "the same again takes it back")
+
+        mika.send(poll: "Any?", options: ["A", "B", "C"], many: true, in: id)
+        let any = try XCTUnwrap(mika.thread(id)?.lines.last)
+        mika.vote(2, on: any.id, in: id)
+        mika.vote(0, on: any.id, in: id)
+        XCTAssertEqual(mika.thread(id)?.lines.last?.votes, [3: [0, 2]])
+        XCTAssertFalse(ChatWords(kind: .poll, text: "x", options: ["same", "same"]).isSound)
+        XCTAssertFalse(ChatWords(kind: .vote, target: "0x01", picks: [1, 1]).isSound)
+    }
+
+    func testOnlyItsAuthorEditsALine() async throws {
+        let (mika, sana, id) = try await pair()
+        mika.say("teh", in: id)
+        await mika.settled()
+        await sana.refresh()
+        let line = try XCTUnwrap(sana.thread(id)?.lines.first?.id)
+        sana.edit(line, to: "not hers", in: id)
+        await sana.settled()
+        await mika.refresh()
+        XCTAssertEqual(said(mika, id), ["teh"])
+        mika.edit(line, to: "the", in: id)
+        await mika.settled()
+        await sana.refresh()
+        XCTAssertEqual(said(sana, id), ["the"])
+        XCTAssertNotNil(sana.thread(id)?.lines.first?.edited)
+    }
+
+    func testAPinIsEveryonesAndGoesWithItsMessage() async throws {
+        let (mika, sana, id) = try await pair()
+        mika.say("address", in: id)
+        await mika.settled()
+        await sana.refresh()
+        let line = try XCTUnwrap(sana.thread(id)?.lines.first?.id)
+        sana.pin(line, true, in: id)
+        await sana.settled()
+        await mika.refresh()
+        XCTAssertEqual(mika.thread(id)?.pin, line)
+        mika.unsend(line, in: id)
+        await mika.settled()
+        await sana.refresh()
+        XCTAssertNil(sana.thread(id)?.pin)
+    }
+
+    func testForwardingAPhotoSealsItAfresh() async throws {
+        let (mika, sana, id) = try await pair()
+        let (dave, _, _) = try phone(9)
+        await dave.refresh()
+        mika.send(photo: Self.photo(), in: id)
+        await mika.settled()
+        let other = mika.open(with: [9]), line = try XCTUnwrap(mika.thread(id)?.lines.first)
+        mika.forward(line, to: other)
+        await mika.settled()
+        await dave.refresh()
+        let arrived = try XCTUnwrap(dave.thread(other)?.lines.first?.file)
+        XCTAssertNotEqual(arrived.key, line.file?.key)
+        XCTAssertNotEqual(arrived.hash, line.file?.hash)
+        XCTAssertNotNil(dave.opened(arrived))
+        _ = sana
+    }
+
+    func testSearchDraftsAndChatsKeptOnTop() async throws {
+        let (mika, _, id) = try await pair()
+        mika.say("the Old Bridge at nine", in: id)
+        mika.say("something else", in: id)
+        await mika.settled()
+        XCTAssertEqual(mika.search("bridge old").map(\.line.text), ["the Old Bridge at nine"])
+        XCTAssertTrue(mika.search("  ").isEmpty)
+        mika.keepDraft("half a th", in: id)
+        XCTAssertEqual(mika.thread(id)?.draft, "half a th")
+        mika.keepOnTop(id, true)
+        XCTAssertEqual(mika.threads.first?.id, id)
+    }
+
+    func testASilentMessageTellsTheNetworkToNotifyNobody() async throws {
+        let (mika, _, id) = try await pair()
+        mika.say("shh", in: id, silent: true)
+        mika.say("hey", in: id)
+        await mika.settled()
+        XCTAssertEqual(network.messages.map { $0["quiet"] as? Bool }, [true, nil])
+    }
+
+    func testALinkIsOnlyAnAddressYouCanRead() {
+        let links = { (text: String) in ChatText.shown(text).runs.compactMap(\.link?.absoluteString) }
+        XCTAssertEqual(links("see https://example.com/a now"), ["https://example.com/a"])
+        let trick = ChatText.shown("[https://bank.example](https://evil.example)")
+        XCTAssertTrue(String(trick.characters).contains("evil.example"), "the real address shows")
+        XCTAssertEqual(links("javascript:alert(1)"), [])
+        XCTAssertEqual(String(ChatText.shown("**loud**").characters), "loud")
+    }
 }

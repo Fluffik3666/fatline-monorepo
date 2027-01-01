@@ -108,12 +108,11 @@ struct ChatVoice: View {
 
 struct ChatPhoto: View {
     let file: ChatFile
+    var widest: CGFloat = 240
     let view: (ChatFile) -> Void
 
     @Environment(NetworkModel.self) private var model
     @State private var image: CGImage?
-
-    private static let widest: CGFloat = 240
 
     private struct Load: Hashable { let hash: String; let arrived: Int }
 
@@ -125,7 +124,7 @@ struct ChatPhoto: View {
                 FatlineStyle.outline.opacity(0.3)
                 if let image { Image(decorative: image, scale: 1).resizable().scaledToFill() } else { ProgressView() }
             }
-            .frame(width: shape >= 1 ? Self.widest : Self.widest * max(0.6, shape), height: shape >= 1 ? Self.widest / shape : Self.widest * max(0.6, shape) / shape)
+            .frame(width: shape >= 1 ? widest : widest * max(0.6, shape), height: shape >= 1 ? widest / shape : widest * max(0.6, shape) / shape)
             .clipShape(.rect(cornerRadius: FatlineStyle.cardRadius, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -279,6 +278,7 @@ struct ChatDetailsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var picked: PhotosPickerItem?
+    @State private var viewing: ChatFile?
 
     var body: some View {
         let chats = model.chats, thread = chats?.thread(id)
@@ -300,6 +300,17 @@ struct ChatDetailsView: View {
                         }
                         .accessibilityIdentifier("chat-timer")
                     } footer: { Text("New messages go from every phone this long after they’re sent. Anyone can still screenshot or copy one first.") }
+                    let photos = thread.lines.reversed().filter { $0.kind == .photo }.compactMap(\.file)
+                    if !photos.isEmpty {
+                        Section("Photos") {
+                            ScrollView(.horizontal) {
+                                LazyHStack(spacing: FatlineStyle.itemGap) {
+                                    ForEach(photos) { ChatPhoto(file: $0, widest: FatlineStyle.avatarSize * 2) { viewing = $0 } }
+                                }
+                            }
+                            .scrollIndicators(.hidden)
+                        }
+                    }
                     Section("People") {
                         ForEach(thread.members, id: \.self) { fid in
                             HStack(spacing: FatlineStyle.groupGap) {
@@ -324,6 +335,7 @@ struct ChatDetailsView: View {
                 }
             }
         }
+        .fullScreenCover(item: $viewing) { ChatPhotoViewer(file: $0) }
         .onAppear { name = thread?.name ?? "" }
         .onChange(of: picked) { _, item in
             guard let item else { return }

@@ -10,13 +10,16 @@ struct ChatsView: View {
 
     @Environment(NetworkModel.self) private var model
     @State private var starting = false
+    @State private var search = ""
     @State private var deleting: ChatThread?
 
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 0) {
-                if model.showsLobby { lobby }
-                if let chats = model.chats {
+                if let chats = model.chats, !search.isEmpty {
+                    results(chats)
+                } else if model.showsLobby { lobby }
+                if let chats = model.chats, search.isEmpty {
                     if chats.yourNewDevices > 0 { yours(chats) }
                     if let problem = chats.problem { FeedMessage(text: problem, color: FatlineStyle.danger) }
                     let threads = chats.threads
@@ -24,7 +27,11 @@ struct ChatsView: View {
                         ForEach(threads) { thread in
                             Button { open(.chat(thread.id)) } label: { ChatRow(thread: thread, you: chats.you) }
                                 .buttonStyle(.plain)
-                                .contextMenu { Button("Delete from this iPhone", systemImage: "trash", role: .destructive) { deleting = thread } }
+                                .contextMenu {
+                                    let top = thread.top == true
+                                    Button(top ? "Don’t keep on top" : "Keep on top", systemImage: top ? "pin.slash" : "pin") { chats.keepOnTop(thread.id, !top) }
+                                    Button("Delete from this iPhone", systemImage: "trash", role: .destructive) { deleting = thread }
+                                }
                                 .accessibilityIdentifier("chat-row")
                             TextColumnDivider()
                         }
@@ -33,6 +40,7 @@ struct ChatsView: View {
             }
         }
         .refreshable { await model.chats?.refresh() }
+        .searchable(text: $search, prompt: "Search chats")
         .foregroundStyle(FatlineStyle.ink)
         .background(FatlineStyle.paper.ignoresSafeArea())
         .networkTitle("Chat")
@@ -56,6 +64,31 @@ struct ChatsView: View {
         } message: { _ in
             Text("It goes from this iPhone only. Everyone else keeps theirs.")
         }
+    }
+
+    @ViewBuilder private func results(_ chats: NetworkChats) -> some View {
+        let named = chats.threads.filter { model.chatTitle($0).localizedStandardContains(search) }
+        let found = chats.search(search)
+        ForEach(named) { thread in
+            Button { open(.chat(thread.id)) } label: { ChatRow(thread: thread, you: chats.you) }.buttonStyle(.plain)
+            TextColumnDivider()
+        }
+        ForEach(found, id: \.line.id) { thread, line in
+            Button { open(.chat(thread.id, at: line.id)) } label: {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: model.chatTitle(thread)).font(FatlineStyle.metaStrong).lineLimit(1)
+                    Text(verbatim: "\(line.fid == chats.you ? "You" : model.handle(for: line.fid)): \(model.chatWords(line))")
+                        .font(FatlineStyle.meta).foregroundStyle(FatlineStyle.secondary).lineLimit(2)
+                }
+                .frame(maxWidth: .infinity, minHeight: FatlineStyle.listRowHeight, alignment: .leading)
+                .padding(.horizontal, FatlineStyle.gutter)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("chat-found")
+            CastDivider()
+        }
+        if named.isEmpty, found.isEmpty { FeedMessage(text: "Nothing found") }
     }
 
     private var lobby: some View {
@@ -136,6 +169,7 @@ extension NetworkModel {
         case .photo: return line.text.isEmpty ? "Photo" : "Photo: \(line.text)"
         case .voice: return "Voice message"
         case .event: return "Event: \(line.text)"
+        case .poll: return "Poll: \(line.text)"
         default: return line.text
         }
     }
@@ -185,7 +219,9 @@ private struct ChatRow: View {
                 Text(verbatim: model.chatTitle(thread))
                     .font(FatlineStyle.bodyStrong)
                     .lineLimit(1)
-                if let newest = thread.newest {
+                if let draft = thread.draft {
+                    Text(verbatim: "Draft: \(draft)").font(FatlineStyle.meta).foregroundStyle(FatlineStyle.accentText).lineLimit(1)
+                } else if let newest = thread.newest {
                     Text(verbatim: (newest.fid == you && !newest.notice ? "You: " : "") + model.chatWords(newest))
                         .font(thread.unread > 0 ? FatlineStyle.metaStrong : FatlineStyle.meta)
                         .foregroundStyle(thread.unread > 0 ? FatlineStyle.ink : FatlineStyle.secondary)
@@ -200,6 +236,9 @@ private struct ChatRow: View {
                             .font(FatlineStyle.meta)
                             .foregroundStyle(FatlineStyle.tertiary)
                     }
+                }
+                if thread.top == true, thread.unread == 0 {
+                    Image(systemName: "pin.fill").font(FatlineStyle.badgeGlyph).foregroundStyle(FatlineStyle.tertiary).accessibilityLabel("Kept on top")
                 }
                 if thread.unread > 0 {
                     Text(verbatim: thread.unread > 99 ? "99+" : "\(thread.unread)")
@@ -285,6 +324,8 @@ private struct NewChatView: View {
 /// One chat: its lines as bubbles, yours on the right, and a field. Hold a line to react, reply, copy or unsend.
 struct ChatView: View {
     let id: String
+    /// The message to open at, lit for a moment, when a search found it.
+    var start: String? = nil
 
     @Environment(NetworkModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
@@ -293,6 +334,12 @@ struct ChatView: View {
     @State private var checking = false
     @State private var showingDetails = false
     @State private var planning = false
+    @State private var polling = false
+    /// The line being changed, whose words the field has until it's saved or let go.
+    @State private var editing: ChatLine?
+    @State private var forwarding: ChatLine?
+    @State private var reactingTo: ChatLine?
+    @State private var lit: String?
     @State private var picking = false
     @State private var picked: [PhotosPickerItem] = []
     @State private var viewing: ChatFile?
@@ -334,6 +381,14 @@ struct ChatView: View {
             // A photo's line is tall, and lays out after the chat has scrolled for it.
             .defaultScrollAnchor(.bottom, for: .sizeChanges)
             .scrollDismissesKeyboard(.interactively)
+            .task {
+                guard let start, thread?.lines.contains(where: { $0.id == start }) == true else { return }
+                try? await Task.sleep(for: .milliseconds(150))
+                show(start, proxy)
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let thread, let pin = thread.pin, let line = thread.lines.first(where: { $0.id == pin }) { pinned(line, proxy) }
+            }
             .onChange(of: thread?.lines.count) { withAnimation(Platform.reduceMotion ? nil : .default) { position.scrollTo(edge: .bottom) } }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -361,11 +416,16 @@ struct ChatView: View {
             }
         }
         .sheet(isPresented: $showingDetails) { ChatDetailsView(id: id) }
+        .sheet(isPresented: $polling) { NewPollView { question, options, many in chats?.send(poll: question, options: options, many: many, in: id) } }
+        .sheet(item: $forwarding) { line in ForwardView { chats?.forward(line, to: $0) } }
+        .sheet(item: $reactingTo) { line in EmojiPicker { chats?.react($0, to: line.id, in: id) } }
+        .onAppear { if draft.isEmpty { draft = thread?.draft ?? "" } }
+        .onDisappear { if editing == nil { chats?.keepDraft(draft, in: id) } }
         .sheet(isPresented: $planning) { NewEventView { name, at, place in chats?.send(event: name, at: at, place: place, in: id) } }
         .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: 10, matching: .images, preferredItemEncoding: .current)
         .onChange(of: picked) { _, items in sendPhotos(items) }
         .fullScreenCover(item: $viewing) { ChatPhotoViewer(file: $0) }
-        .onChange(of: draft) { _, text in if !text.isEmpty { chats?.typing(in: id) } }
+        .onChange(of: draft) { _, text in if !text.isEmpty, editing == nil, focused { chats?.typing(in: id) } }
         .sheet(isPresented: $checking) { if let thread { SafetyView(people: thread.others(chats?.you ?? 0)) } }
         .onChange(of: scenePhase == .active, initial: true) { _, active in chats?.onScreen = active ? id : nil }
         .onDisappear { recorder.cancel() }
@@ -390,10 +450,11 @@ struct ChatView: View {
                 }
                 ChatBubble(text: line.unsent ? "Message unsent" : line.text, yours: yours, unsent: line.unsent,
                            quote: line.reply == nil ? nil : quoted.map { "\(model.handle(for: $0.fid)): \(model.chatWords($0))" } ?? "An earlier message",
-                           line: line, you: chats.you, view: { viewing = $0 }, answer: { chats.answer(line.id, $0, in: id) })
+                           line: line, you: chats.you, view: { viewing = $0 }, answer: { chats.answer(line.id, $0, in: id) }, vote: { chats.vote($0, on: line.id, in: id) })
+                    .background { if lit == line.id { RoundedRectangle(cornerRadius: FatlineStyle.lobbyBubbleRadius).fill(FatlineStyle.accentText.opacity(0.4)).padding(-FatlineStyle.castGap) } }
                     .opacity(line.state == .sending ? 0.5 : 1)
                     .contextMenu { menu(line, yours: yours, chats) }
-                    .onTapGesture { if let quoted { withAnimation { proxy.scrollTo(quoted.id, anchor: .center) } } }
+                    .onTapGesture { if let quoted { show(quoted.id, proxy) } }
                 if !line.reactions.isEmpty {
                     Text(verbatim: line.reactions.sorted { $0.key < $1.key }.map(\.value).joined())
                         .font(FatlineStyle.meta)
@@ -408,6 +469,7 @@ struct ChatView: View {
                         .font(FatlineStyle.meta)
                         .foregroundStyle(FatlineStyle.secondary)
                 }
+                if line.edited != nil { Text("Edited").font(FatlineStyle.meta).foregroundStyle(FatlineStyle.tertiary) }
                 if line.unconfirmed {
                     Text("From a device you haven’t confirmed")
                         .font(FatlineStyle.meta)
@@ -435,12 +497,26 @@ struct ChatView: View {
                     ForEach(Self.reactions, id: \.self) { emoji in Button(emoji) { chats.react(emoji, to: line.id, in: id) } }
                 }
                 .controlGroupStyle(.palette)
+                Button("More reactions", systemImage: "face.smiling") { reactingTo = line }
                 Button("Reply", systemImage: "arrowshape.turn.up.left") {
                     replying = line
                     focused = true
                 }
             }
             if !line.text.isEmpty { Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = line.text } }
+            if line.state == .sent {
+                if line.kind == nil || line.file != nil { Button("Forward", systemImage: "arrowshape.turn.up.right") { forwarding = line } }
+                let isPinned = chats.thread(id)?.pin == line.id
+                Button(isPinned ? "Unpin" : "Pin", systemImage: isPinned ? "pin.slash" : "pin") { chats.pin(line.id, !isPinned, in: id) }
+            }
+            if yours, line.state == .sent, line.kind == nil || (line.kind == .photo && !line.text.isEmpty) {
+                Button("Edit", systemImage: "pencil") {
+                    editing = line
+                    replying = nil
+                    draft = line.text
+                    focused = true
+                }
+            }
             if yours, line.state == .sent {
                 Button("Unsend", systemImage: "arrow.uturn.backward", role: .destructive) { chats.unsend(line.id, in: id) }
             }
@@ -461,6 +537,35 @@ struct ChatView: View {
         }
     }
 
+    /// Goes to a line and lights it for a moment.
+    private func show(_ line: String, _ proxy: ScrollViewProxy) {
+        withAnimation(Platform.reduceMotion ? nil : .default) {
+            proxy.scrollTo(line, anchor: .center)
+            lit = line
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            withAnimation { if lit == line { lit = nil } }
+        }
+    }
+
+    private func pinned(_ line: ChatLine, _ proxy: ScrollViewProxy) -> some View {
+        Button { show(line.id, proxy) } label: {
+            HStack(spacing: FatlineStyle.itemGap) {
+                Image(systemName: "pin.fill").font(FatlineStyle.meta).foregroundStyle(FatlineStyle.accentText)
+                Text(verbatim: model.chatWords(line)).font(FatlineStyle.meta).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, FatlineStyle.gutter)
+            .frame(minHeight: FatlineStyle.compactButtonHeight)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .background(FatlineStyle.quiet)
+        .accessibilityLabel("Pinned: \(model.chatWords(line))")
+        .accessibilityIdentifier("chat-pinned")
+    }
+
     private var canSend: Bool {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         return !text.isEmpty && text.count <= ChatWords.maxCharacters
@@ -468,6 +573,13 @@ struct ChatView: View {
 
     private var field: some View {
         VStack(alignment: .leading, spacing: FatlineStyle.castGap) {
+            if editing != nil {
+                HStack {
+                    Text("Editing").font(FatlineStyle.meta).foregroundStyle(FatlineStyle.secondary)
+                    Spacer()
+                    Button("Don’t edit", systemImage: "xmark") { editing = nil; draft = "" }.labelStyle(.iconOnly).font(FatlineStyle.metaStrong)
+                }
+            }
             if let replying {
                 HStack {
                     Text(verbatim: "Replying to \(model.handle(for: replying.fid)): \(model.chatWords(replying))")
@@ -490,6 +602,7 @@ struct ChatView: View {
         HStack(alignment: .bottom, spacing: FatlineStyle.itemGap) {
             Menu {
                 Button("Photos", systemImage: "photo") { picking = true }
+                Button("Poll", systemImage: "chart.bar") { polling = true }
                 Button("Event", systemImage: "calendar.badge.plus") { planning = true }
             } label: {
                 Image(systemName: "plus")
@@ -522,6 +635,7 @@ struct ChatView: View {
                 .background(FatlineStyle.action, in: .circle)
         }
         .buttonStyle(.plain)
+        .contextMenu { if canSend, editing == nil { Button("Send without notifying", systemImage: "bell.slash") { send(silent: true) } } }
         .disabled(!canSend && !speaks)
         .opacity(canSend || speaks ? 1 : 0.4)
         .accessibilityLabel(speaks ? "Record a voice message" : "Send")
@@ -578,10 +692,16 @@ struct ChatView: View {
         }
     }
 
-    private func send() {
+    private func send(silent: Bool = false) {
         guard canSend else { return }
         Platform.haptic(.tap)
-        model.chats?.say(draft, in: id, reply: replying?.id)
+        if let editing {
+            if draft != editing.text { model.chats?.edit(editing.id, to: draft, in: id) }
+            self.editing = nil
+            draft = ""
+            return
+        }
+        model.chats?.say(draft, in: id, reply: replying?.id, silent: silent)
         draft = ""
         replying = nil
     }
@@ -596,6 +716,7 @@ private struct ChatBubble: View {
     let you: UInt64
     let view: (ChatFile) -> Void
     let answer: (String) -> Void
+    let vote: (Int) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: FatlineStyle.castGap) {
@@ -610,8 +731,11 @@ private struct ChatBubble: View {
             if let file = line.file {
                 if line.kind == .voice { ChatVoice(file: file) } else { ChatPhoto(file: file, view: view) }
             }
-            if line.kind == .event { ChatEvent(line: line, you: you, yours: yours, answer: answer) } else if !text.isEmpty {
-                Text(verbatim: text)
+            if line.kind == .event { ChatEvent(line: line, you: you, yours: yours, answer: answer) } else if line.kind == .poll {
+                ChatPoll(line: line, you: you, vote: vote)
+            } else if !text.isEmpty {
+                Text(ChatText.shown(text))
+                    .tint(yours ? FatlineStyle.actionInk : FatlineStyle.accentText)
                     .font(FatlineStyle.post)
                     .italic(unsent)
                     .opacity(unsent ? 0.6 : 1)
