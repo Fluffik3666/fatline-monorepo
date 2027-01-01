@@ -61,21 +61,18 @@ const nameOf = (fid: number, username: string | null | undefined) => {
 };
 
 /**
- * The pages' look, on a 4 px grid (control height 32, the 760 column). Light, and dark when the device is.
+ * The pages' look, on a 4 px grid (control height 32, the 760 column). Light, as the web app is.
  */
 const STYLE = `
-:root { --paper: #FFFFFF; --ink: #1B1C1E; --secondary: #5E6068; --action: #5E6AD2; --action-ink: #FFFFFF; --lit: #4B56B8;
-  --quiet: #F4F5F8; --line: #E9E8EA; --outline: #D4D5D9; --danger: #C4001A; --on-danger: #FFFFFF; --hover: rgb(27 28 30 / .05);
+:root { --paper: #FFFFFF; --ink: #18181B; --secondary: #63636B; --action: #2F5BEA; --action-ink: #FFFFFF; --lit: #2F5BEA;
+  --quiet: #F4F4F5; --line: #E5E5E8; --outline: #8A8D94; --danger: #C4001A; --on-danger: #FFFFFF; --hover: #F4F4F5;
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s6: 24px; --s8: 32px; --s12: 48px; --r-s: 6px; --r-m: 8px; --r-cap: 6px; --control: 28px;
   color-scheme: light; }
-@media (prefers-color-scheme: dark) {
-  :root { --paper: #08090A; --ink: #F7F8F8; --secondary: #9CA0A8; --action: #5E6AD2; --action-ink: #FFFFFF; --lit: #828FFF;
-    --quiet: #141516; --line: #1F2023; --outline: #2E2F34; --danger: #FF7B7B; --on-danger: #08090A; --hover: rgb(247 248 248 / .06); color-scheme: dark; }
-}
 @media (prefers-reduced-motion: no-preference) { .b, nav .b, input, select { transition: background-color .12s ease-out, border-color .12s ease-out, color .12s ease-out; } }
 * { box-sizing: border-box; min-width: 0; }
 html { scrollbar-gutter: stable; }
-body { max-width: 760px; margin: 0 auto; padding: var(--s6) var(--s4) var(--s12); background: var(--paper); color: var(--ink); font: 13px/20px Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+html { background: #F7F7F8; }
+body { max-width: 808px; margin: 8px auto; padding: var(--s6) var(--s6) var(--s12); border: 1px solid var(--line); border-radius: var(--r-m); box-shadow: 0 1px 2px rgb(24 24 27 / .04); background: var(--paper); color: var(--ink); font: 13px/20px Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
 button, input, select { font: inherit; color: inherit; }
 form { margin: 0; }
 header { display: flex; align-items: flex-start; gap: var(--s3); }

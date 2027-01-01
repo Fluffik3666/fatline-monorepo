@@ -2,7 +2,7 @@ import { iphoneApp } from "../lib/iphone.ts";
 import { StoryRings } from "./stories.tsx";
 import type { ActivityItem, BrowserNote, FeedJoin, Post } from "../../../src/protocol/api.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { addPasskey, bookmark, changesPasskeys, endKey, readyLastWayIn, leave, memberOf, nameOf, ownKey, postHref, removePasskey, route, saveProfile, set, setPicture, state, tabHref } from "../app.ts";
+import { addPasskey, bookmark, changesPasskeys, endKey, readyLastWayIn, leave, memberOf, nameOf, navigate, ownKey, postHref, removePasskey, route, saveProfile, set, setPicture, state, tabHref } from "../app.ts";
 import { aboveReply, activityLines, byActivity, feedRows, firstPicture, peopleNames, postLine, replyStacks } from "../lib/feed.ts";
 import type { ActivityLine, Row } from "../lib/feed.ts";
 import { activityWith, feedWith, threadWith } from "../lib/outbox.ts";
@@ -39,55 +39,106 @@ function toTop() {
   document.querySelector("main.col > .scroll")?.scrollTo({ top: 0, behavior: still ? "instant" : "smooth" });
 }
 
+/** ⌘K on a Mac, Ctrl K elsewhere: Search, from anywhere. */
+const MAC = /Mac/i.test(navigator.userAgent);
+
 /**
- * The three tabs, and under them you: your name is where Settings is. Clicking the tab that's showing
- * goes back to its top; from a post or member open beside it, the first click closes that, as before.
+ * The network and you at the top, where your picture is Settings' way in, then search and the tabs.
+ * Clicking the tab that's showing goes back to its top; from a post or member open beside it, the first
+ * click closes that, as before.
  */
 export function Rail() {
   const { network, members, path } = useApp();
   const { main } = route(path);
   const you = network?.you;
   const count = main === "activity" ? 0 : freshLines().fresh.length;
+  useEffect(() => {
+    const keyed = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "k" || !(MAC ? event.metaKey : event.ctrlKey) || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      navigate("/search");
+    };
+    addEventListener("keydown", keyed);
+    return () => removeEventListener("keydown", keyed);
+  }, []);
   return (
     <nav class="rail" aria-label={network?.name ?? "Fatline"}>
       <div class="rail-row">
-        <Mark name={network?.name ?? ""} icon={network?.icon} iconDark={network?.iconDark} />
-        <span class="stack"><span class="name clip" title={network?.name}>{network?.name ?? ""}</span><span class="meta clip">{members.length ? `${members.length} ${members.length === 1 ? "member" : "members"}` : location.host}</span></span>
+        <Mark name={network?.name ?? ""} icon={network?.icon} />
+        <span class="name clip grow" title={network?.name}>{network?.name ?? ""}</span>
+        {you ? <Link class="rail-you" href="/settings" current={main === "settings"} onHere={toTop} label={`${you.username}. Settings`}><Avatar fid={you.fid} username={you.username} src={you.avatar} size={24} /></Link> : null}
       </div>
+      <Link class="rail-find" href="/search" current={main === "search"} onHere={toTop} label="Search"><Icon name="search" /><span class="grow">Search</span><kbd aria-hidden="true">{MAC ? "⌘K" : "Ctrl K"}</kbd></Link>
+      <span class="rail-label">You</span>
       <Link class="nav" href="/" current={main === "home"} onHere={toTop}><span class="glyph"><Icon name="house" /></span>Home</Link>
       <Link class="nav" href="/activity" current={main === "activity"} onHere={toTop} label={count ? `Activity, ${count} new` : undefined}>
         <span class="glyph"><Icon name="tray" /></span><span class="grow">Activity</span>{count ? <span class="count" aria-hidden="true">{count > 99 ? "99+" : count}</span> : null}
       </Link>
-      <Link class="nav" href="/members" current={main === "members"} onHere={toTop}><span class="glyph"><Icon name="people" /></span>Members</Link>
       <Link class="nav" href="/saved" current={main === "saved"} onHere={toTop}><span class="glyph"><Icon name="bookmark" /></span>Saved</Link>
-      <Link class="nav" href="/search" current={main === "search"} onHere={toTop}><span class="glyph"><Icon name="search" /></span>Search</Link>
+      <span class="rail-label">Network</span>
+      <Link class="nav" href="/members" current={main === "members"} onHere={toTop}><span class="glyph"><Icon name="people" /></span><span class="grow">Members</span><span class="meta" aria-hidden="true">{members.length || ""}</span></Link>
+      <Link class="nav" href="/settings" current={main === "settings"} onHere={toTop}><span class="glyph"><Icon name="sliders" /></span>Settings</Link>
       <span class="grow" />
-      {you ? (
-        <Link class="rail-row you" href="/settings" current={main === "settings"} onHere={toTop} label={`${you.username}. Settings`}>
-          <Avatar fid={you.fid} username={you.username} src={you.avatar} size={24} />
-          <span class="stack"><span class="name clip">{you.username}</span><span class="meta clip">{you.displayName}</span></span>
-          <Icon name="sliders" size={20} />
-        </Link>
-      ) : null}
+      <p class="rail-note">Whoever runs this network can read its posts. Chats in the iPhone app are end-to-end encrypted.</p>
     </nav>
   );
 }
 
+const greeting = (hour: number) => (hour < 5 ? "Evening" : hour < 12 ? "Morning" : hour < 18 ? "Afternoon" : "Evening");
+
+/** The members most recently about, beside the feed where there's room. */
+function MembersBox() {
+  const { members } = useApp();
+  return (
+    <aside class="home-side" aria-label="Members">
+      <div class="box-head"><h2>Members</h2><Link href="/members">See all</Link></div>
+      <div class="box">
+        {byActivity(members).slice(0, 6).map((member) => (
+          <Link class="item" href={`/members/${member.fid}`} key={member.fid}>
+            <Avatar fid={member.fid} username={member.username} src={member.avatar} size={32} />
+            <span class="stack"><span class="name clip">{member.username}</span><span class="meta clip">{member.displayName || (member.role === "admin" ? "Admin" : "Member")}</span></span>
+            <span class="meta">{member.active ? ago(member.active, state.now) : ""}</span>
+          </Link>
+        ))}
+      </div>
+    </aside>
+  );
+}
+
 export function FeedColumn() {
-  const { feed: read, offline, path, members, pending } = useApp();
+  const { feed: read, network, offline, path, members, pending } = useApp();
   const feed = read ? feedWith(read, pending) : null;
   const picked = route(path).post;
+  const now = new Date();
+  const fresh = freshLines().fresh.length;
+  const you = network?.you;
   return (
     <main class="col">
-      <header class="head"><h1 class="title">Home</h1>{offline ? <span class="pill" role="status">Offline</span> : null}</header>
+      <header class="head"><h1 class="title">Home</h1>{offline ? <span class="pill" role="status">Offline</span> : <span class="meta">{now.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</span>}</header>
       <div class="scroll">
-        <StoryRings />
-        <Composer />
-        {!feed ? (offline ? <p class="note meta">Nothing is kept on this computer yet. The feed shows once you're back online.</p> : <Skeleton />)
-        : !feed.items.length ? (
-          <div class="note lines2"><h2 class="strong">No posts yet</h2><p class="secondary">{members.length > 1 ? `${members.length} people are here.` : "Nobody else is here yet."} Say hello above, and it shows up for all of them.</p></div>
-        ) : feedRows(feed).map((row) => <StackRow key={rowKey(row)} row={row} picked={picked} />)}
-        {offline && feed ? <p class="note meta">Showing what this computer kept.</p> : null}
+        <div class="page">
+          <div class="hello">
+            <h2>{greeting(now.getHours())}{you ? `, ${you.displayName || you.username}` : ""}</h2>
+            <p>{fresh ? `You have ${fresh} new ${fresh === 1 ? "thing" : "things"} in Activity.` : "You're all caught up."}</p>
+          </div>
+          <div class="home">
+            <div class="home-main">
+              <StoryRings />
+              <section class="box" aria-label="New post"><Composer /></section>
+              <section aria-label="Posts">
+                <div class="box-head"><h2>Latest</h2></div>
+                <div class="box">
+                  {!feed ? (offline ? <p class="note meta">Nothing is kept on this computer yet. The feed shows once you're back online.</p> : <Skeleton />)
+                  : !feed.items.length ? (
+                    <div class="note lines2"><h2 class="strong">No posts yet</h2><p class="secondary">{members.length > 1 ? `${members.length} people are here.` : "Nobody else is here yet."} Say hello above, and it shows up for all of them.</p></div>
+                  ) : feedRows(feed).map((row) => <StackRow key={rowKey(row)} row={row} picked={picked} />)}
+                  {offline && feed ? <p class="note meta">Showing what this computer kept.</p> : null}
+                </div>
+              </section>
+            </div>
+            <MembersBox />
+          </div>
+        </div>
       </div>
     </main>
   );
@@ -221,7 +272,7 @@ export function ActivityColumn() {
   return (
     <main class="col">
       <header class="head"><h1 class="title">Activity</h1>{fresh.length ? <span class="meta strong">{fresh.length} new</span> : null}</header>
-      <div class="scroll">
+      <div class="scroll"><div class="page"><div class="box">
         {!lines ? (offline ? null : <Skeleton rows={2} />)
         : !lines.length ? <div class="note lines2"><h2 class="strong">No activity yet</h2><p class="secondary">Replies, mentions and likes show up here.</p></div>
         : (
@@ -231,7 +282,7 @@ export function ActivityColumn() {
             {earlier.map(line)}
           </>
         )}
-      </div>
+      </div></div></div>
     </main>
   );
 }
@@ -293,7 +344,7 @@ export function MembersColumn() {
   return (
     <main class="col">
       <header class="head"><h1 class="title">Members</h1><span class="meta strong">{members.length || ""}</span></header>
-      <div class="scroll">
+      <div class="scroll"><div class="page"><div class="box">
         {!members.length ? <Skeleton /> : byActivity(members).map((member) => (
           <Link class="item" href={`/members/${member.fid}`} current={member.fid === picked}>
             <Avatar fid={member.fid} username={member.username} src={member.avatar} />
@@ -301,7 +352,7 @@ export function MembersColumn() {
             <span class="meta">{member.active ? ago(member.active, state.now) : ""}</span>
           </Link>
         ))}
-      </div>
+      </div></div></div>
     </main>
   );
 }
@@ -319,7 +370,7 @@ export function SettingsColumn() {
   return (
     <main class="col">
       <header class="head"><h1 class="title">Settings</h1></header>
-      <div class="scroll">
+      <div class="scroll"><div class="page"><div class="box">
         <Link class="item" href="/settings/profile" current={profile}><span class="glyph"><Icon name="person" size={20} /></span><span class={`grow${profile ? " strong" : ""}`}>Profile</span><span class="meta">{network?.you.username}</span><Icon name="next" size={16} bold /></Link>
         <div class="rule inset" />
         <div class="item"><span class="glyph"><Icon name="mute" size={20} /></span><span class="grow">Muted</span><span class="meta">{muted || "No one"}</span></div>
@@ -346,7 +397,7 @@ export function SettingsColumn() {
         ) : null}
         <p class="note meta">{location.host}{network ? `. ${network.retention === "forever" ? "Posts are kept." : `Posts vanish after ${network.retention}.`}` : ""}</p>
         {admin ? <p class="note meta">{iphoneApp ? "The admin pages are in Fatline on your iPhone." : "To open the admin pages, run npm run admin where you deployed this network."}</p> : null}
-      </div>
+      </div></div></div>
     </main>
   );
 }

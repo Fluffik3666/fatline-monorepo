@@ -46,8 +46,8 @@ export default function Library({ savedOnly }: { savedOnly: boolean }) {
   }, [q, author, media, only]);
   const posts = rows.filter(p => (!p.ends || p.ends > now) && (!only || saved.includes(p.hash)));
   return <main class="col">
-    <header class="head"><h1 class="title">{savedOnly ? "Saved" : "Search"}</h1></header>
-    {savedOnly ? <p class="note meta">Only you · On this browser</p> : <div class="find">
+    <header class="head"><h1 class="title">{savedOnly ? "Saved" : "Search"}</h1>{savedOnly ? <span class="meta">Only you, on this browser</span> : null}</header>
+    {savedOnly ? null : <div class="find">
       <label><Icon name="search" size={20} /><input placeholder="Search posts" aria-label="Search posts" type="search" maxLength={256}
         value={q} onInput={e => query(e.currentTarget.value)} /></label>
       <div><select aria-label="Posted by" value={author} onChange={e => by(e.currentTarget.value)}>
@@ -56,12 +56,12 @@ export default function Library({ savedOnly }: { savedOnly: boolean }) {
       <button aria-pressed={media} onClick={() => pictures(!media)}><Icon name="photo" size={16}/> Media</button>
       <button aria-pressed={only} onClick={() => bookmarks(!only)}><Icon name="bookmark" size={16}/> Saved</button></div>
     </div>}
-    <div class="scroll" ref={scroll}>
+    <div class="scroll" ref={scroll}><div class="page"><div class="box">
       {posts.map(p => <PostRow key={p.hash} post={p} picked={route(path).post === p.hash} replyingTo={p.parentFid} />)}
       {busy ? <p class="note meta">Loading…</p> : error ?
         <button class="note strong" onClick={() => void read()}>Couldn’t load posts. Retry</button> :
         more !== null ? <button class="more" onClick={() => void read(more)}>Load more</button> :
         !posts.length ? <p class="note secondary">{savedOnly ? "Use the bookmark on a post to keep it here." : "No posts found. Try another word or filter."}</p> : null}
-    </div>
+    </div></div></div>
   </main>;
 }

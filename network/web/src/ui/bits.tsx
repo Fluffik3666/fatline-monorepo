@@ -102,15 +102,16 @@ export function Avatar({ fid, username, src, size = 40 }: { fid?: number; userna
   if (picture) return <img class={cls} src={picture} alt="" width={size} height={size} loading="lazy" />;
   const name = username || member?.username;
   if (!name && fid === undefined) return <span class={cls} aria-hidden="true">?</span>;
-  const look = pictureLook(name, fid ?? 0, size);
+  // Without a size it's as wide as --avatar, 32.
+  const look = pictureLook(name, fid ?? 0, size === 40 ? 32 : size);
   return <span class={`${cls} made`} style={look.style} aria-hidden="true">{look.letter}</span>;
 }
 
-/** A network's mark: its picture, its dark mode picture on a dark screen where it has one, or the first letter of its name. */
-export function Mark({ name, icon, iconDark }: { name: string; icon?: string | null; iconDark?: string | null }) {
+/** A network's mark: its picture, or the first letter of its name. */
+export function Mark({ name, icon }: { name: string; icon?: string | null; iconDark?: string | null }) {
   if (!icon) return <span class="mark" aria-hidden="true">{(name || "F").slice(0, 1).toUpperCase()}</span>;
-  const image = <img class="mark" src={icon} alt="" />;
-  return iconDark ? <picture><source srcset={iconDark} media="(prefers-color-scheme: dark)" />{image}</picture> : image;
+  // The app is light whatever the computer's theme, so never the dark mode picture.
+  return <img class="mark" src={icon} alt="" />;
 }
 
 /**

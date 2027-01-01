@@ -1,26 +1,31 @@
-/* Fatline on the web, restyled after Linear: dense, calm, precise. The iPhone app's FatlineStyle.swift uses
-   the same names and values. Every size, color and radius in the app comes from here. Spacing is the 4 pt
-   scale: 4, 8, 12, 16, 24, 32, 48. Surfaces are told apart by hairline borders, never shadows. */
+/* Fatline on the web: a light gray canvas, and on it white panels with hairline borders and 8 px corners, as
+   in the owner's mockup. One theme, light, whatever the computer's. Every size, color and radius in the app
+   comes from here. Spacing is the 4 px scale: 4, 8, 12, 16, 24, 32, 48. */
 @font-face { font-family: Inter; font-weight: 400; font-display: swap; src: url("/i/fonts/Inter-Regular.woff2") format("woff2"); }
+@font-face { font-family: Inter; font-weight: 500; font-display: swap; src: url("/i/fonts/Inter-Medium.woff2") format("woff2"); }
 @font-face { font-family: Inter; font-weight: 600; font-display: swap; src: url("/i/fonts/Inter-SemiBold.woff2") format("woff2"); }
 :root {
-  color-scheme: light dark;
-  --paper: #ffffff; --ink: #1b1c1e; --secondary: #5e6068; --action: #5e6ad2; --action-ink: #ffffff; --action-lit: #4b56b8;
-  --quiet: #f4f5f8; --line: #e9e8ea; --outline: #d4d5d9; --danger: #c4001a;
-  /* An @mention and a link share the one indigo, a step darker than the button's so it reads as text: 6.3:1 on paper. */
-  --mention: #4b56b8;
-  /* Reply and Like and their counts: a step quieter than secondary. 4.9:1 on paper, 4.6:1 on quiet. */
-  --tertiary: #6d6f78;
+  color-scheme: light;
+  --paper: #ffffff; --ink: #18181b; --secondary: #63636b; --action: #2f5bea; --action-ink: #ffffff; --action-lit: #2f5bea;
+  --quiet: #f4f4f5; --line: #e5e5e8; --outline: #e5e5e8; --danger: #c4001a;
+  /* An @mention and a link are the one blue, 5.5:1 on paper. */
+  --mention: #2f5bea;
+  /* Reply and Like and their counts. 5.9:1 on paper. */
+  --tertiary: #63636b;
   /* A hover or selected row's fill, a hairline round a picture, and the backdrop of a dialog. */
-  --ring: rgb(27 28 30 / 0.1); --press: rgb(27 28 30 / 0.05); --glass: #f4f5f8; --scrim: rgb(0 0 0 / 0.32);
-  --gutter: 16px; --avatar: 40px; --avatar-gap: 8px; --text-column: 64px; --post: 14px; --post-line: 20px; --post-top: 8px; --card: 8px; --control: 6px; --glass-card: 8px; --field: 6px;
-  --rail: 224px; --column: 620px; --pane: 420px; --head: 48px; --list-row: 44px; --row: 32px;
+  --ring: rgb(24 24 27 / 0.08); --press: #f4f4f5; --glass: #ffffff; --scrim: rgb(24 24 27 / 0.32);
+  /* The canvas behind the panels, the rail's open row, what isn't the open row's ink, and a second button's border. */
+  --canvas: #f7f7f8; --selected: #e9e9ec; --soft: #3f3f46; --edge: #8a8d94;
+  /* Behind a blue glyph, and something live. */
+  --tint: #eef2fe; --live: #1e7a46; --live-tint: #e7f5ec;
+  --gutter: 16px; --avatar: 32px; --avatar-gap: 12px; --text-column: 60px; --post: 14px; --post-line: 20px; --post-top: 12px; --card: 8px; --control: 6px; --glass-card: 8px; --field: 6px;
+  --rail: 232px; --column: 620px; --pane: 400px; --head: 49px; --list-row: 52px; --row: 30px;
   --signin: 360px; --code: 288px; --count: 18px; --single-picture: 512px; --card-picture: 56px; --activity-picture: 64px; --activity-avatar: 32px; --activity-overlap: 4px;
   /* Faces behind a stack's replies overlap with a ring of paper. */
-  --toolbar-mark: 20px; --face: 20px; --face-overlap: 8px; --face-ring: 2px;
+  --toolbar-mark: 22px; --face: 20px; --face-overlap: 8px; --face-ring: 2px;
   /* Polls: a bar per option, count slot, and the who-voted sheet. */
   --poll-bar: 32px; --poll-count: 16px; --sheet: 420px; --poll-fill: 0.26s; --poll-outline: 0.2s;
-  /* The ground behind a story, in light and dark alike, so these stay out of the dark block. Web only. */
+  /* The ground behind a story, behind a story alone. */
   --forest: #141516; --forest-ink: #f7f8f8;
   /* The smaller code sits under a passkey. */
   --code-small: 168px;
@@ -31,14 +36,6 @@
   --picture-ink: #fdfbf7;
   /* Hover and press take 120 ms, and none at all for someone who asked for less motion. */
   --quick: 120ms;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #08090a; --ink: #f7f8f8; --secondary: #9ca0a8; --action: #5e6ad2; --action-ink: #ffffff; --action-lit: #828fff;
-    --quiet: #141516; --line: #1f2023; --outline: #2e2f34; --danger: #ff7b7b;
-    --mention: #8c96f0; --tertiary: #7c8088;
-    --ring: rgb(247 248 248 / 0.1); --press: rgb(247 248 248 / 0.06); --glass: #141516; --scrim: rgb(0 0 0 / 0.6);
-  }
 }
 @media (prefers-reduced-motion: reduce) { :root { --quick: 0ms; } }
 * { box-sizing: border-box; }
@@ -53,17 +50,17 @@ img { display: block; }
 a, button, .input, .find select { transition: background-color var(--quick) ease-out, color var(--quick) ease-out, box-shadow var(--quick) ease-out; }
 
 /* Type: 28, 24, 16, 14, 13 and 12 only, regular or semibold. Posts are 14 on 20, as the iPhone's. */
-.title { font-size: 16px; line-height: 20px; font-weight: 600; letter-spacing: -0.2px; }
-.strong, .name { font-weight: 600; line-height: 20px; }
+.title { font-size: 14px; line-height: 20px; font-weight: 600; }
+.strong, .name { font-weight: 500; line-height: 20px; }
 .meta { font-size: 13px; line-height: 16px; color: var(--secondary); }
-.meta b { font-weight: 600; color: var(--ink); }
+.meta b { font-weight: 500; color: var(--ink); }
 .secondary { color: var(--secondary); }
 .danger { color: var(--danger); }
 
-/* The three columns: a rail, the feed, and Activity or what you opened. */
-.app { height: 100vh; display: flex; overflow: hidden; }
-.rail { flex: 0 0 var(--rail); min-width: 0; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
-.col { flex: 1 1 480px; min-width: 0; border-left: 1px solid var(--line); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+/* A rail on the canvas, then a panel for the tab, and another beside it for what you opened. */
+.app { height: 100vh; padding: 8px 8px 8px 0; display: flex; gap: 8px; overflow: hidden; background: var(--canvas); }
+.col, .pane { background: var(--paper); border: 1px solid var(--line); border-radius: var(--card); box-shadow: 0 1px 2px rgb(24 24 27 / 0.04); overflow: hidden; }
+.col { flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; container: col / inline-size; }
 .pane { flex: 1 1 320px; min-width: 0; max-width: var(--pane); display: flex; flex-direction: column; position: relative; }
 /* Home, Activity and the lists have no third column until something is opened, so the feed takes its width. */
 .pane:empty { display: none; }
@@ -72,10 +69,10 @@ a, button, .input, .find select { transition: background-color var(--quick) ease
 .scroll, .pics, .write { scrollbar-width: none; }
 .scroll::-webkit-scrollbar, .pics::-webkit-scrollbar, .write::-webkit-scrollbar { display: none; }
 .head > .title { min-width: 0; }
-.head { flex: none; height: var(--head); padding: 0 var(--gutter); display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); }
+.head { flex: none; height: var(--head); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); }
 .rule { height: 1px; background: var(--line); }
 /* Between posts' stacks, in the feed and a post's pane: the column's width, in quiet. */
-.rule.quiet { background: var(--quiet); }
+.rule.quiet { background: var(--line); }
 .rule.inset { margin-left: var(--text-column); }
 .section { padding: 24px var(--gutter) 4px; font-size: 13px; line-height: 16px; font-weight: 600; color: var(--secondary); }
 .note { padding: 16px var(--gutter) 0 var(--text-column); overflow-wrap: anywhere; }
@@ -102,25 +99,44 @@ picture { display: contents; }
 .icon.bold { stroke-width: 2.4; }
 .icon.filled { fill: currentColor; }
 
-/* Rail: compact 32 high rows, 13 on 16, a quiet fill on the open one. */
-/* The sidebar keeps its width whatever the network is called: min-width 0 lets its name shrink to an ellipsis. */
-.rail { padding: 12px 8px; gap: 2px; background: var(--quiet); overflow: hidden; }
-.rail-row { height: 40px; padding: 0 8px; border-radius: var(--control); display: flex; align-items: center; gap: 8px; }
-.rail-row .name, .nav { font-size: 13px; line-height: 16px; }
-.rail-row .meta { font-size: 12px; }
-.rail-row .mark, .rail-row img.mark { width: 20px; height: 20px; margin: 0; border-radius: 5px; font-size: 12px; line-height: 20px; }
-.nav { height: var(--row); padding: 0 8px; border-radius: var(--control); display: flex; align-items: center; gap: 8px; color: var(--secondary); }
-.nav .glyph { width: 20px; }
-.nav .icon { width: 16px; height: 16px; }
-.nav:hover, .you:hover { background: var(--press); color: var(--ink); }
-.nav:active, .you:active { background: var(--ring); }
-.nav[aria-current] { background: var(--press); color: var(--ink); font-weight: 600; }
-/* What's new in Activity, until it's opened: a small rounded tile. */
-.count { flex: none; min-width: var(--count); height: var(--count); padding: 0 5px; border-radius: var(--control); background: var(--action); color: var(--action-ink); font-size: 12px; line-height: var(--count); font-weight: 600; text-align: center; }
-/* You, at the foot of the rail: your name is where Settings is. */
-.you[aria-current] { background: var(--press); }
-.you { height: 40px; }
-.you .icon { color: var(--secondary); }
+/* Rail: the network and you, search, then 30 high rows under quiet labels, a gray fill on the open one.
+   It keeps its width whatever the network is called: min-width 0 lets the name shrink to an ellipsis. */
+.rail { flex: 0 0 var(--rail); min-width: 0; margin: -8px -8px -8px 0; padding: 12px 10px; display: flex; flex-direction: column; gap: 1px; overflow: hidden auto; scrollbar-width: none; }
+.rail-row { flex: none; height: 32px; padding: 0 6px; display: flex; align-items: center; gap: 8px; }
+.rail-row .name { font-weight: 600; }
+.rail-row .mark, .rail-row img.mark { width: 22px; height: 22px; margin: 0; border-radius: 6px; font-size: 12px; line-height: 22px; }
+.rail-you { flex: none; border-radius: 50%; }
+.rail-you[aria-current] { box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4px var(--action); }
+.rail-find { flex: none; height: 34px; margin: 18px 0 0; padding: 0 10px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: var(--control); background: var(--paper); color: var(--secondary); font-size: 13px; }
+.rail-find:hover, .rail-find[aria-current] { border-color: var(--edge); }
+.rail-find kbd { padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; font: 11px/20px Inter, system-ui, sans-serif; }
+.rail-label { flex: none; margin: 18px 10px 6px; font-size: 12px; line-height: 20px; font-weight: 500; color: var(--secondary); }
+.nav { flex: none; height: var(--row); padding: 0 10px; border-radius: var(--control); display: flex; align-items: center; gap: 8px; color: var(--soft); }
+.nav .glyph { width: 16px; }
+.nav .icon, .rail-find .icon { width: 16px; height: 16px; }
+.nav:hover { background: var(--press); color: var(--ink); }
+.nav[aria-current] { background: var(--selected); color: var(--ink); font-weight: 500; }
+/* What's new in Activity, until it's opened. */
+.count { flex: none; font-size: 12px; line-height: 20px; color: var(--action); font-weight: 500; }
+.rail-note { flex: none; margin: 16px 0 0; padding: 10px; border: 1px solid var(--line); border-radius: var(--card); background: var(--paper); font-size: 13px; line-height: 18px; color: var(--secondary); }
+
+/* A tab's page inside its panel: 24 all round, its content in boxes with hairline edges. */
+.page { max-width: 1440px; padding: 24px; display: flex; flex-direction: column; gap: 24px; }
+.box { border: 1px solid var(--line); border-radius: var(--card); overflow: hidden; }
+.box > .rule:last-child, .box > :last-child > .rule:last-child { display: none; }
+.box .note { padding: 16px; }
+.box-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.box-head h2 { font-size: 16px; line-height: 20px; font-weight: 600; }
+.box-head a { font-size: 13px; font-weight: 500; }
+.box-head a:hover { color: var(--action); }
+.hello h2 { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.22px; overflow-wrap: anywhere; }
+.hello p { margin-top: 2px; color: var(--secondary); }
+.home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+.home-main { min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+.home-side { display: none; }
+@container col (min-width: 940px) { .home { grid-template-columns: minmax(0, 1fr) 340px; } .home-side { display: block; } }
+.home-side .item { height: 56px; padding: 0 16px; }
+.home-side .item + .item { border-top: 1px solid var(--line); }
 .stack { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .grow { flex: 1; min-width: 0; }
 .clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -131,9 +147,9 @@ picture { display: contents; }
 .face { display: block; flex: none; width: var(--avatar); height: var(--avatar); border-radius: 50%; }
 .post > .face, .post > .av { margin-top: 4px; }
 .post.plain { padding-bottom: 12px; }
-.post.picked { background: var(--press); }
-@media (hover: hover) { .post:hover:not(.picked) { background: var(--press); } }
-.post.above::before, .post.below::after { content: ""; position: absolute; left: 35px; width: 2px; background: var(--outline); }
+.post.picked { background: #fafafa; box-shadow: inset 2px 0 0 var(--action); }
+@media (hover: hover) { .post:hover:not(.picked) { background: #fafafa; } }
+.post.above::before, .post.below::after { content: ""; position: absolute; left: calc(var(--gutter) + var(--avatar) / 2 - 1px); width: 2px; background: var(--outline); }
 /* The line stops 4 short of the avatar, which hangs 4 under the padding: so it's the padding's height. */
 .post.above::before { top: 0; height: var(--post-top); }
 .post.below::after { top: calc(var(--post-top) + 4px + var(--avatar) + 4px); bottom: 0; }
@@ -153,8 +169,8 @@ picture { display: contents; }
 .act.lit { color: var(--action-lit); }
 a.act:hover, button.act:hover { color: var(--ink); }
 .act.end { width: 44px; justify-content: center; margin-left: auto; margin-right: -12px; }
-.more { position: relative; height: 44px; padding-left: var(--text-column); display: flex; align-items: center; font-weight: 600; color: var(--action-lit); }
-.more::before { content: ""; position: absolute; left: 35px; top: 4px; height: 36px; border-left: 2px dotted var(--outline); }
+.more { position: relative; height: 44px; padding-left: var(--text-column); display: flex; align-items: center; font-size: 13px; font-weight: 500; color: var(--action-lit); }
+.more::before { content: ""; position: absolute; left: calc(var(--gutter) + var(--avatar) / 2 - 1px); top: 4px; height: 36px; border-left: 2px dotted var(--outline); }
 /* "Show more" ending a stack, under replies opened in place: the line stops at its middle. */
 .more.last::before { height: 18px; }
 button.more { width: 100%; }
@@ -192,7 +208,7 @@ button.more { width: 100%; }
 .card-photo { display: block; aspect-ratio: 16 / 9; margin: 8px -12px -12px; background: var(--quiet); }
 .opened { position: relative; padding: 12px var(--gutter) 8px; display: flex; flex-direction: column; gap: 12px; }
 /* A reply opened under what it answers: the line comes down to 4 above its picture. */
-.opened.above::before { content: ""; position: absolute; left: 35px; top: 0; width: 2px; height: 8px; background: var(--outline); }
+.opened.above::before { content: ""; position: absolute; left: calc(var(--gutter) + var(--avatar) / 2 - 1px); top: 0; width: 2px; height: 8px; background: var(--outline); }
 .opened .who { display: flex; align-items: center; gap: var(--avatar-gap); }
 /* Its Reply and Like 4 under the time, with no line between. */
 .opened .acts { height: 44px; margin-top: -8px; }
@@ -217,18 +233,18 @@ button.more { width: 100%; }
 
 /* Lists: Members and Settings rows are 56 high. */
 .item { height: var(--list-row); padding: 0 var(--gutter); display: flex; align-items: center; gap: var(--avatar-gap); width: 100%; text-align: left; }
-.item[aria-current] { background: var(--press); }
+.item[aria-current] { background: var(--tint); }
 .item:hover { background: var(--press); }
 .item.tall { height: 56px; }
 .item .icon { width: 20px; height: 20px; }
 
 /* Controls: 6 radius, a 32 high row, indigo only on the primary one. */
 .pill { height: 24px; padding: 4px 8px; border-radius: var(--control); background: var(--quiet); box-shadow: inset 0 0 0 1px var(--line); font-size: 12px; line-height: 16px; font-weight: 600; }
-.btn { height: 32px; padding: 0 12px; border-radius: var(--control); background: var(--action); color: var(--action-ink); font-size: 13px; font-weight: 600; line-height: 32px; text-align: center; display: block; }
+.btn { height: 32px; padding: 0 12px; border-radius: var(--control); background: var(--action); color: var(--action-ink); font-size: 13px; font-weight: 500; line-height: 32px; text-align: center; display: block; }
 .btn:hover:enabled { background: color-mix(in srgb, var(--action), #000 12%); }
 .btn:active:enabled { background: color-mix(in srgb, var(--action), #000 22%); }
 .btn:disabled { background: var(--quiet); color: var(--secondary); cursor: default; }
-.btn.out { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--outline); }
+.btn.out { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge); }
 .btn.out:hover:enabled, .btn.quiet:hover:enabled { background: var(--press); }
 .btn.small { height: 28px; padding: 0 10px; font-size: 13px; line-height: 28px; }
 .btn.out:disabled { color: var(--secondary); }
@@ -253,7 +269,7 @@ button.more { width: 100%; }
 .pair { display: flex; flex-direction: column; gap: 4px; }
 .field { display: flex; flex-direction: column; gap: 8px; }
 .field-head { display: flex; justify-content: space-between; gap: 8px; }
-.input { display: block; width: 100%; height: 36px; padding: 8px 12px; border: 0; border-radius: var(--field); background: var(--paper); box-shadow: inset 0 0 0 1px var(--outline); font: inherit; line-height: 20px; color: var(--ink); resize: none; }
+.input { display: block; width: 100%; height: 34px; padding: 7px 10px; border: 0; border-radius: var(--field); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); font: inherit; line-height: 20px; color: var(--ink); resize: none; }
 textarea.input { height: 84px; }
 .input:hover { box-shadow: inset 0 0 0 1px var(--tertiary); }
 .input::placeholder { color: var(--tertiary); }
@@ -278,7 +294,8 @@ textarea.input { height: 84px; }
 .viewer footer { width: fit-content; max-width: min(100%, calc(var(--column) - var(--text-column) - var(--gutter))); margin: 0 auto; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 
 /* Writing. The feed's composer is one 64-high row until something is typed; then its tools drop under the text. */
-.composer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px var(--avatar-gap); padding: 12px var(--gutter); border-bottom: 1px solid var(--line); }
+.composer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px var(--avatar-gap); padding: 8px 12px 8px var(--gutter); }
+.composer .tap { width: 36px; height: 36px; }
 .composer > .av { align-self: flex-start; }
 .write { flex: 1; min-width: 0; min-height: 40px; padding: 9px 0; border: 0; outline: 0; resize: none; background: none; font: inherit; color: var(--ink); overflow-y: auto; }
 .write::placeholder { color: var(--secondary); }
@@ -318,11 +335,11 @@ button.end-act, .confirm button { height: 44px; }
 /* Activity that arrived since you last looked. */
 .fresh { background: var(--press); }
 
-.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(448px, calc(100vw - 32px)); padding: 8px 12px; border-radius: var(--card); background: var(--quiet); color: var(--ink); box-shadow: inset 0 0 0 1px var(--outline); z-index: 3; overflow-wrap: anywhere; }
+.toast { font-weight: 500; position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(448px, calc(100vw - 32px)); padding: 8px 12px; border-radius: var(--card); background: var(--quiet); color: var(--ink); box-shadow: inset 0 0 0 1px var(--outline); z-index: 3; overflow-wrap: anywhere; }
 
 /* The code to scan. Always dark on light, whatever the theme: cameras read it that way. */
 .qr { width: var(--code); height: var(--code); padding: 24px; box-shadow: 0 0 0 1px var(--line); border-radius: var(--card); background: #fff; }
-.qr svg { display: block; width: 100%; height: 100%; fill: #08090a; }
+.qr svg { display: block; width: 100%; height: 100%; fill: #18181b; }
 .qr.small { width: var(--code-small); height: var(--code-small); padding: 12px; border-radius: var(--card); }
 
 /* A quieter button: Mute and Try Again on a member's page. */
@@ -404,7 +421,7 @@ button.poll-total:hover { text-decoration: underline; text-decoration-color: var
 .voter-row .icon.filled { color: var(--action-lit); }
 
 /* Stories leave Home mounted, even when a narrow window needs the whole pane. */
-.rings { display: flex; align-items: center; gap: 4px; overflow-x: auto; padding: 12px; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+.rings { display: flex; align-items: center; gap: 4px; overflow-x: auto; margin: 0 -8px; scrollbar-width: none; }
 .story-ring { flex: none; display: grid; width: 68px; justify-items: center; gap: 4px; font-size: 12px; line-height: 16px; }
 .story-ring .clip { max-width: 68px; }
 .ring-face { display: block; position: relative; padding: 4px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--outline); }
@@ -420,7 +437,7 @@ button.poll-total:hover { text-decoration: underline; text-decoration-color: var
 .story-pane { padding: var(--gutter); }
 .story-frame { position: relative; isolation: isolate; overflow: hidden; flex: 1; background: var(--forest); color: var(--forest-ink); display: flex; flex-direction: column; border-radius: var(--card); }
 .story-art, .story-frame::before { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
-.story-frame::before { content: ""; z-index: -1; background: linear-gradient(#08090acc, transparent 24%, transparent 40%, #08090acc 82%, #08090aed); }
+.story-frame::before { content: ""; z-index: -1; background: linear-gradient(#18181bcc, transparent 24%, transparent 40%, #18181bcc 82%, #18181bed); }
 .story-progress { display: flex; gap: 4px; margin: 16px 16px 0; }
 .story-progress span { flex: 1; background: #fff5; height: 3px; }
 .story-progress i { display: block; height: 100%; background: currentColor; }
@@ -441,7 +458,7 @@ button.poll-total:hover { text-decoration: underline; text-decoration-color: var
 .story-views { position: absolute; inset: 0; background: var(--paper); color: var(--ink); padding: var(--gutter); }
 .story-views header { padding: 0; }
 @media (max-width: 980px) {
-  .pane:is(.story-pane, .member-pane, [aria-label="Post"], [aria-label="Profile"]) { position: fixed; inset: 0 0 0 auto; width: min(100%, var(--pane)); background: var(--paper); z-index: 2; box-shadow: inset 1px 0 0 var(--line); }
+  .pane:is(.story-pane, .member-pane, [aria-label="Post"], [aria-label="Profile"]) { position: fixed; inset: 8px 8px 8px auto; width: min(calc(100% - 16px), var(--pane)); background: var(--paper); z-index: 2; box-shadow: inset 1px 0 0 var(--line); }
 }
 
 .ob-mark .mark { margin: 0; }
@@ -473,18 +490,18 @@ button.poll-total:hover { text-decoration: underline; text-decoration-color: var
 .acts .bookmark { margin-left: auto; width: 44px; justify-content: flex-end; }
 .acts .confirm + .bookmark { margin-left: 0; }
 .undo { color: var(--action-lit); font-weight: 600; margin-left: 16px; }
-.find { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.find { padding: 10px 24px; border-bottom: 1px solid var(--line); }
 .find label, .find > div, .find button, .motion span { display: flex; align-items: center; gap: 8px; }
 .find label { border-radius: var(--control); height: 36px; padding: 0 12px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--outline); }
 .find label:focus-within { box-shadow: inset 0 0 0 1px var(--action-lit); }
 .find input { flex: 1; min-width: 0; border: none; background: transparent; font: inherit; color: inherit; }
 .find > div { margin-top: 8px; flex-wrap: wrap; }
-.find button, .find select { border: none; font: inherit; font-size: 13px; height: 28px; background: var(--quiet); box-shadow: inset 0 0 0 1px var(--line); color: inherit; border-radius: var(--control); padding: 0 10px; max-width: 100%; }
+.find button, .find select { border: none; font: inherit; font-size: 13px; font-weight: 500; height: 28px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); color: inherit; border-radius: var(--control); padding: 0 10px; max-width: 100%; }
 .find button:hover, .find select:hover { background: var(--press); }
-.find button[aria-pressed=true] { background: var(--action); color: var(--action-ink); box-shadow: none; }
+.find button[aria-pressed=true] { background: var(--press); color: var(--ink); box-shadow: inset 0 0 0 1px var(--edge); }
 .motion { position: relative; }
 .motion video { width: 100%; height: 100%; object-fit: cover; }
-.motion span { position: absolute; bottom: 8px; left: 8px; font-size: 12px; padding: 4px 8px; border-radius: var(--control); color: white; background: #08090abb; }
+.motion span { position: absolute; bottom: 8px; left: 8px; font-size: 12px; padding: 4px 8px; border-radius: var(--control); color: white; background: #18181bbb; }
 
 /* Member profile. The same quiet capsule sits on a full-height target for Mute and Unmute. */
 .member-history { --target: 44px; --underline: 3px; --profile-gap: 12px; overflow-wrap: anywhere; }
