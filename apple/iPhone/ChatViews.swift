@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 // Chats, end-to-end encrypted (docs/NETWORK.md, Chats): the list on the Chat tab, one chat, starting one, and
@@ -124,17 +125,23 @@ private struct ChatWarning: View {
 extension NetworkModel {
     /// Who a chat is with: their name, or a group's names.
     func chatTitle(_ thread: ChatThread) -> String {
-        PushNote.list(thread.others(ownFID ?? 0).map { handle(for: $0) })
+        thread.name ?? PushNote.list(thread.others(ownFID ?? 0).map { handle(for: $0) })
     }
 
     /// What a line says in a list or a quote.
     func chatWords(_ line: ChatLine) -> String {
-        if line.notice { return "\(handle(for: line.fid)) has a new device" }
-        return line.unsent ? "Message unsent" : line.text
+        if line.notice { return line.text.isEmpty ? "\(handle(for: line.fid)) has a new device" : "\(line.fid == ownFID ? "You" : handle(for: line.fid)) \(line.text)" }
+        if line.unsent { return "Message unsent" }
+        switch line.kind {
+        case .photo: return line.text.isEmpty ? "Photo" : "Photo: \(line.text)"
+        case .voice: return "Voice message"
+        case .event: return "Event: \(line.text)"
+        default: return line.text
+        }
     }
 }
 
-private struct ChatFace: View {
+struct ChatFace: View {
     let fid: UInt64
     var size = FatlineStyle.avatarSize
 
@@ -150,6 +157,21 @@ private struct ChatFace: View {
     }
 }
 
+/// A group's picture, or else its first member's face.
+struct ChatPicture: View {
+    let thread: ChatThread
+    let you: UInt64
+    var size = FatlineStyle.avatarSize
+
+    var body: some View {
+        if let picture = thread.picture.flatMap(UIImage.init(data:)) {
+            Image(uiImage: picture).resizable().scaledToFill().frame(width: size, height: size).clipShape(.circle).accessibilityHidden(true)
+        } else if let first = thread.others(you).first {
+            ChatFace(fid: first, size: size)
+        }
+    }
+}
+
 private struct ChatRow: View {
     let thread: ChatThread
     let you: UInt64
@@ -158,7 +180,7 @@ private struct ChatRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: FatlineStyle.avatarGap) {
-            if let first = thread.others(you).first { ChatFace(fid: first) }
+            ChatPicture(thread: thread, you: you)
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: model.chatTitle(thread))
                     .font(FatlineStyle.bodyStrong)
@@ -269,6 +291,12 @@ struct ChatView: View {
     @State private var draft = ""
     @State private var replying: ChatLine?
     @State private var checking = false
+    @State private var showingDetails = false
+    @State private var planning = false
+    @State private var picking = false
+    @State private var picked: [PhotosPickerItem] = []
+    @State private var viewing: ChatFile?
+    @State private var recorder = VoiceRecorder()
     @State private var position = ScrollPosition(edge: .bottom)
     @FocusState private var focused: Bool
 
@@ -287,6 +315,14 @@ struct ChatView: View {
                     if let thread, let chats {
                         ForEach(Array(thread.lines.enumerated()), id: \.element.id) { index, line in
                             row(line, before: index > 0 ? thread.lines[index - 1] : nil, in: thread, chats, proxy)
+                        }
+                        let typing = (chats.typists[id] ?? [:]).keys.sorted()
+                        if !typing.isEmpty {
+                            Text(verbatim: PushNote.list(typing.map { model.handle(for: $0) }) + (typing.count == 1 ? " is typing…" : " are typing…"))
+                                .font(FatlineStyle.meta)
+                                .foregroundStyle(FatlineStyle.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityIdentifier("chat-typing")
                         }
                     }
                 }
@@ -317,9 +353,20 @@ struct ChatView: View {
                 Button(verified ? "Verified" : "Check safety codes", systemImage: verified ? "checkmark.shield.fill" : "shield") { checking = true }
                     .accessibilityIdentifier("chat-safety")
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Chat settings", systemImage: "ellipsis") { showingDetails = true }
+                    .accessibilityIdentifier("chat-details")
+            }
         }
+        .sheet(isPresented: $showingDetails) { ChatDetailsView(id: id) }
+        .sheet(isPresented: $planning) { NewEventView { name, at, place in chats?.send(event: name, at: at, place: place, in: id) } }
+        .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: 10, matching: .images, preferredItemEncoding: .current)
+        .onChange(of: picked) { _, items in sendPhotos(items) }
+        .fullScreenCover(item: $viewing) { ChatPhotoViewer(file: $0) }
+        .onChange(of: draft) { _, text in if !text.isEmpty { chats?.typing(in: id) } }
         .sheet(isPresented: $checking) { if let thread { SafetyView(people: thread.others(chats?.you ?? 0)) } }
         .onChange(of: scenePhase == .active, initial: true) { _, active in chats?.onScreen = active ? id : nil }
+        .onDisappear { recorder.cancel() }
         .onDisappear { if chats?.onScreen == id { chats?.onScreen = nil } }
     }
 
@@ -339,8 +386,9 @@ struct ChatView: View {
                         .foregroundStyle(FatlineStyle.secondary)
                         .padding(.top, FatlineStyle.itemGap)
                 }
-                ChatBubble(text: model.chatWords(line), yours: yours, unsent: line.unsent,
-                           quote: line.reply == nil ? nil : quoted.map { "\(model.handle(for: $0.fid)): \(model.chatWords($0))" } ?? "An earlier message")
+                ChatBubble(text: line.unsent ? "Message unsent" : line.text, yours: yours, unsent: line.unsent,
+                           quote: line.reply == nil ? nil : quoted.map { "\(model.handle(for: $0.fid)): \(model.chatWords($0))" } ?? "An earlier message",
+                           line: line, you: chats.you, view: { viewing = $0 }, answer: { chats.answer(line.id, $0, in: id) })
                     .opacity(line.state == .sending ? 0.5 : 1)
                     .contextMenu { menu(line, yours: yours, chats) }
                     .onTapGesture { if let quoted { withAnimation { proxy.scrollTo(quoted.id, anchor: .center) } } }
@@ -351,6 +399,12 @@ struct ChatView: View {
                         .padding(.vertical, FatlineStyle.castGap)
                         .background(FatlineStyle.quiet, in: .capsule)
                         .accessibilityLabel(line.reactions.map { "\(model.handle(for: $0.key)) reacted \($0.value)" }.joined(separator: ", "))
+                }
+                let readers = chats.readers(of: line, in: thread)
+                if !readers.isEmpty {
+                    Text(verbatim: thread.members.count == 2 ? "Read" : "Read by \(PushNote.list(readers.map { model.handle(for: $0) }))")
+                        .font(FatlineStyle.meta)
+                        .foregroundStyle(FatlineStyle.secondary)
                 }
                 if line.unconfirmed {
                     Text("From a device you haven’t confirmed")
@@ -384,7 +438,7 @@ struct ChatView: View {
                     focused = true
                 }
             }
-            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = line.text }
+            if !line.text.isEmpty { Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = line.text } }
             if yours, line.state == .sent {
                 Button("Unsend", systemImage: "arrow.uturn.backward", role: .destructive) { chats.unsend(line.id, in: id) }
             }
@@ -424,31 +478,102 @@ struct ChatView: View {
                         .font(FatlineStyle.metaStrong)
                 }
             }
-            HStack(alignment: .bottom, spacing: FatlineStyle.itemGap) {
-                TextField("Message", text: $draft, axis: .vertical)
-                    .font(FatlineStyle.body)
-                    .lineLimit(1...6)
-                    .focused($focused)
-                    .padding(.horizontal, FatlineStyle.groupGap)
-                    .padding(.vertical, FatlineStyle.itemGap)
-                    .background(FatlineStyle.quiet, in: .rect(cornerRadius: FatlineStyle.lobbyBubbleRadius, style: .continuous))
-                    .accessibilityIdentifier("chat-field")
-                Button(action: send) {
-                    Image(systemName: "arrow.up")
-                        .font(FatlineStyle.bodyStrong)
-                        .foregroundStyle(FatlineStyle.actionInk)
-                        .frame(width: FatlineStyle.compactButtonHeight, height: FatlineStyle.compactButtonHeight)
-                        .background(FatlineStyle.action, in: .circle)
-                }
-                .buttonStyle(.plain)
-                .disabled(!canSend)
-                .opacity(canSend ? 1 : 0.4)
-                .accessibilityLabel("Send")
-                .accessibilityIdentifier("chat-send")
-            }
+            if recorder.recording { recordingBar } else { entry }
         }
         .padding(.horizontal, FatlineStyle.gutter)
         .padding(.vertical, FatlineStyle.itemGap)
+    }
+
+    private var entry: some View {
+        HStack(alignment: .bottom, spacing: FatlineStyle.itemGap) {
+            Menu {
+                Button("Photos", systemImage: "photo") { picking = true }
+                Button("Event", systemImage: "calendar.badge.plus") { planning = true }
+            } label: {
+                Image(systemName: "plus")
+                    .font(FatlineStyle.bodyStrong)
+                    .frame(width: FatlineStyle.compactButtonHeight, height: FatlineStyle.compactButtonHeight)
+                    .background(FatlineStyle.quiet, in: .circle)
+            }
+            .accessibilityLabel("Add")
+            .accessibilityIdentifier("chat-add")
+            TextField("Message", text: $draft, axis: .vertical)
+                .font(FatlineStyle.body)
+                .lineLimit(1...6)
+                .focused($focused)
+                .padding(.horizontal, FatlineStyle.groupGap)
+                .padding(.vertical, FatlineStyle.itemGap)
+                .background(FatlineStyle.quiet, in: .rect(cornerRadius: FatlineStyle.lobbyBubbleRadius, style: .continuous))
+                .accessibilityIdentifier("chat-field")
+            sendButton
+        }
+    }
+
+    /// Send, or with nothing typed, the microphone.
+    private var sendButton: some View {
+        let speaks: Bool = draft.isEmpty
+        return Button { if speaks { record() } else { send() } } label: {
+            Image(systemName: speaks ? "mic.fill" : "arrow.up")
+                .font(FatlineStyle.bodyStrong)
+                .foregroundStyle(FatlineStyle.actionInk)
+                .frame(width: FatlineStyle.compactButtonHeight, height: FatlineStyle.compactButtonHeight)
+                .background(FatlineStyle.action, in: .circle)
+        }
+        .buttonStyle(.plain)
+        .disabled(!canSend && !speaks)
+        .opacity(canSend || speaks ? 1 : 0.4)
+        .accessibilityLabel(speaks ? "Record a voice message" : "Send")
+        .accessibilityIdentifier(speaks ? "chat-record" : "chat-send")
+    }
+
+    private var recordingBar: some View {
+        HStack(spacing: FatlineStyle.groupGap) {
+            Button("Discard", systemImage: "trash") { recorder.cancel() }
+                .labelStyle(.iconOnly)
+                .foregroundStyle(FatlineStyle.danger)
+                .frame(minWidth: FatlineStyle.buttonHitHeight, minHeight: FatlineStyle.buttonHitHeight)
+            TimelineView(.periodic(from: .now, by: 0.5)) { _ in
+                Label(VoiceRecorder.clock(recorder.seconds), systemImage: "waveform")
+                    .font(FatlineStyle.body.monospacedDigit())
+                    .onChange(of: recorder.seconds >= ChatFile.maxSeconds) { _, full in if full { sendVoice() } }
+            }
+            Spacer()
+            Button("Send", systemImage: "arrow.up", action: sendVoice)
+                .labelStyle(.iconOnly)
+                .font(FatlineStyle.bodyStrong)
+                .foregroundStyle(FatlineStyle.actionInk)
+                .frame(width: FatlineStyle.compactButtonHeight, height: FatlineStyle.compactButtonHeight)
+                .background(FatlineStyle.action, in: .circle)
+                .accessibilityIdentifier("chat-send-voice")
+        }
+    }
+
+    private func record() {
+        Platform.haptic(.tap)
+        focused = false
+        Task { await recorder.start() }
+    }
+
+    private func sendVoice() {
+        guard let (data, seconds) = recorder.finish() else { return }
+        model.chats?.send(voice: data, seconds: seconds, in: id, reply: replying?.id)
+        replying = nil
+    }
+
+    /// What's typed goes as the first photo's caption.
+    private func sendPhotos(_ items: [PhotosPickerItem]) {
+        guard !items.isEmpty else { return }
+        picked = []
+        let caption = draft, reply = replying?.id
+        draft = ""
+        replying = nil
+        Task {
+            for (index, item) in items.enumerated() {
+                guard let data = try? await item.loadTransferable(type: Data.self),
+                      let photo = await Task.detached(operation: { NetworkImage(data: data) }).value else { continue }
+                model.chats?.send(photo: photo, caption: index == 0 ? caption : "", in: id, reply: index == 0 ? reply : nil)
+            }
+        }
     }
 
     private func send() {
@@ -465,6 +590,10 @@ private struct ChatBubble: View {
     let yours: Bool
     let unsent: Bool
     let quote: String?
+    let line: ChatLine
+    let you: UInt64
+    let view: (ChatFile) -> Void
+    let answer: (String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: FatlineStyle.castGap) {
@@ -476,12 +605,17 @@ private struct ChatBubble: View {
                     .padding(.leading, FatlineStyle.itemGap)
                     .overlay(alignment: .leading) { Capsule().frame(width: FatlineStyle.threadLineWidth).opacity(0.5) }
             }
-            Text(verbatim: text)
-                .font(FatlineStyle.post)
-                .italic(unsent)
-                .opacity(unsent ? 0.6 : 1)
-                .lineSpacing(FatlineStyle.bodyLineSpacing)
-                .fixedSize(horizontal: false, vertical: true)
+            if let file = line.file {
+                if line.kind == .voice { ChatVoice(file: file) } else { ChatPhoto(file: file, view: view) }
+            }
+            if line.kind == .event { ChatEvent(line: line, you: you, yours: yours, answer: answer) } else if !text.isEmpty {
+                Text(verbatim: text)
+                    .font(FatlineStyle.post)
+                    .italic(unsent)
+                    .opacity(unsent ? 0.6 : 1)
+                    .lineSpacing(FatlineStyle.bodyLineSpacing)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .foregroundStyle(yours ? FatlineStyle.actionInk : FatlineStyle.ink)
         .padding(.horizontal, FatlineStyle.groupGap)

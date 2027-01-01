@@ -19,6 +19,19 @@ struct ChatLine: Codable, Equatable, Identifiable, Sendable {
     var unconfirmed = false
     /// The app's own words, such as that someone has a new device. Nobody sent it.
     var notice = false
+    /// What it is, when it isn't text. Optional, like the rest here, so lines kept before them still read.
+    var kind: ChatWords.Kind? = nil
+    var file: ChatFile? = nil
+    var at: Int64? = nil
+    var place: String? = nil
+    /// Each person's answer to an event: yes, maybe or no.
+    var rsvps: [UInt64: String]? = nil
+    /// When it goes from this device, in Unix seconds.
+    var expires: Int64? = nil
+    var ttl: Int64? = nil
+
+    /// The message it was sent as, to send it again.
+    var words: ChatWords { ChatWords(kind: kind ?? .text, text: text, target: reply, file: file, at: at, place: place, ttl: ttl) }
 }
 
 struct ChatThread: Codable, Equatable, Identifiable, Sendable {
@@ -30,7 +43,19 @@ struct ChatThread: Codable, Equatable, Identifiable, Sendable {
     var lines: [ChatLine] = []
     /// How many of its lines came since it was last on screen.
     var unread = 0
+    /// A group's name and picture, and when they were last set: the newest wins, whatever order they come in.
+    var name: String? = nil
+    var picture: Data? = nil
+    var named: Int64? = nil
+    /// How long its messages last, in seconds, nil or 0 for as long as you keep them, and when that was set.
+    var timer: Int64? = nil
+    var timed: Int64? = nil
+    /// The time of the newest line each person said they'd read.
+    var seen: [UInt64: Int64]? = nil
+    /// The newest line you've told them you read.
+    var told: String? = nil
 
+    var ttl: Int64? { timer.flatMap { $0 > 0 ? $0 : nil } }
     var newest: ChatLine? { lines.last }
     func others(_ you: UInt64) -> [UInt64] { members.filter { $0 != you } }
 }
@@ -47,6 +72,32 @@ struct KeptChats: Codable, Equatable, Sendable {
 struct ChatStore: Sendable {
     let file: URL
     private let keychain: KeychainValue<[ChatKey]>
+    private let backup: KeychainValue<Data>
+
+    /// Sealed photos and voice messages, as they came: the keys are in the lines, so a deleted line's file opens for nobody.
+    var files: URL { file.deletingPathExtension().appendingPathExtension("files") }
+
+    func sealedFile(_ hash: String) -> Data? { try? Data(contentsOf: files.appending(path: hash)) }
+
+    func save(_ sealed: Data, hash: String) throws {
+        try FileManager.default.createDirectory(at: files, withIntermediateDirectories: true)
+        try sealed.write(to: files.appending(path: hash), options: [.atomic, .completeFileProtection])
+        var folder = files
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
+    }
+
+    /// Deletes every file but these.
+    func keepFiles(_ hashes: Set<String>) {
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: files.path())) ?? [] where !hashes.contains(name) {
+            try? FileManager.default.removeItem(at: files.appending(path: name))
+        }
+    }
+
+    /// The recovery code's bytes, while backups are on (`ChatBackup`).
+    var backupCode: Data? { try? backup.load() }
+    func saveBackupCode(_ code: Data?) throws { if let code { try backup.save(code) } else { try backup.remove() } }
 
     private static var folder: URL { URL.applicationSupportDirectory.appending(path: "Chats\(DevProfile.suffix)", directoryHint: .isDirectory) }
     private static func name(_ host: String) -> String { String(ChatCrypto.sha256(Data(host.utf8)).hex.dropFirst(2).prefix(32)) }
@@ -55,12 +106,14 @@ struct ChatStore: Sendable {
     init(membership: NetworkMembership) {
         file = Self.folder.appending(path: "\(Self.name(membership.host)).json")
         keychain = KeychainValue(account: "chat-keys-\(membership.host)")
+        backup = KeychainValue(account: "chat-backup-\(membership.host)")
     }
 
     /// For tests: a file and Keychain entry of their own.
     init(file: URL, account: String) {
         self.file = file
         keychain = KeychainValue(account: account)
+        backup = KeychainValue(account: "\(account)-backup")
     }
 
     private struct Kept: Codable {
@@ -92,7 +145,9 @@ struct ChatStore: Sendable {
 
     static func forget(_ host: String) {
         try? FileManager.default.removeItem(at: folder.appending(path: "\(name(host)).json"))
+        try? FileManager.default.removeItem(at: folder.appending(path: "\(name(host)).files"))
         try? KeychainValue<[ChatKey]>(account: "chat-keys-\(host)").remove()
+        try? KeychainValue<Data>(account: "chat-backup-\(host)").remove()
     }
 
     /// Everything, for "forget everything". Keys with no file are removed with their network (`forget`).
@@ -114,10 +169,20 @@ final class NetworkChats {
     /// The chat on screen, whose new lines are read as they come.
     var onScreen: String? { didSet { if let onScreen { read(onScreen) } } }
 
-    private let membership: NetworkMembership
-    @ObservationIgnored private let store: ChatStore
-    @ObservationIgnored private let call: Call
-    @ObservationIgnored private let now: @Sendable () -> Int64
+    /// Who's typing in each chat, and until when.
+    private(set) var typists: [String: [UInt64: Int64]] = [:]
+    /// Files that came in this launch, so what shows them draws again.
+    private(set) var arrived = 0
+
+    let membership: NetworkMembership
+    @ObservationIgnored let store: ChatStore
+    @ObservationIgnored let call: Call
+    @ObservationIgnored let now: @Sendable () -> Int64
+    /// What you let others know. Read each time, so a change in Settings counts at once.
+    @ObservationIgnored var tells: @MainActor () -> ChatTells = { .saved }
+    @ObservationIgnored private var typed: (chat: String, at: Int64)?
+    @ObservationIgnored private var fetching: Set<String> = []
+    @ObservationIgnored var backedUp: (at: Int64, chats: KeptChats)?
     @ObservationIgnored private var keys: [ChatKey] = []
     @ObservationIgnored private var published: Data?
     @ObservationIgnored private var reading = false
@@ -138,6 +203,7 @@ final class NetworkChats {
             }
         }
         self.kept = kept
+        tidy()
     }
 
     var you: UInt64 { membership.fid }
@@ -169,9 +235,12 @@ final class NetworkChats {
         defer { reading = false }
         repeat {
             readAgain = false
+            tidy()
             do {
                 try await publishKey()
                 try await read()
+                await fetchFiles()
+                await backUpIfDue()
                 if problem != nil { problem = nil }
             } catch is CancellationError {
                 return
@@ -223,31 +292,84 @@ final class NetworkChats {
         saw([message.sender.deviceKey], of: message.fid)
         let trusted = kept.trust.trusts(message.sender.deviceKey, of: message.fid)
         switch words.kind {
-        case .text:
+        case .text, .photo, .voice, .event:
             // Yours, sent from here: the network has it.
             if let line = kept.threads[index].lines.firstIndex(where: { $0.id == message.id && $0.fid == message.fid }) {
                 kept.threads[index].lines[line].state = .sent
                 return
             }
             guard !kept.threads[index].lines.contains(where: { $0.id == message.id }) else { return }
-            add(ChatLine(id: message.id, fid: message.fid, time: message.time, text: words.text, reply: words.target, unconfirmed: !trusted), to: index)
-            if message.fid != you, onScreen != message.chat { kept.threads[index].unread += 1 }
-        case .reaction, .unsend:
+            let expires = words.ttl.flatMap { $0 > 0 ? message.time + $0 : nil }
+            guard expires.map({ $0 > now() }) ?? true else { return }
+            add(ChatLine(id: message.id, fid: message.fid, time: message.time, text: words.text, reply: words.target, unconfirmed: !trusted,
+                         kind: words.kind == .text ? nil : words.kind, file: words.file, at: words.at, place: words.place, expires: expires, ttl: words.ttl), to: index)
+            typists[message.chat]?[message.fid] = nil
+            if message.fid != you {
+                if onScreen == message.chat { tellRead(message.chat) } else { kept.threads[index].unread += 1 }
+            }
+        case .reaction, .unsend, .rsvp, .read, .group, .timer:
             // From a device that may not be theirs, a change to what they said before is worth nothing.
             guard trusted else { return }
-            apply(words, from: message.fid, to: index)
+            apply(words, from: message.fid, to: index, time: message.time)
         }
     }
 
-    private func apply(_ words: ChatWords, from fid: UInt64, to index: Int) {
+    private func apply(_ words: ChatWords, from fid: UInt64, to index: Int, time: Int64) {
+        switch words.kind {
+        case .group:
+            guard kept.threads[index].members.count > 2, time >= kept.threads[index].named ?? 0 else { return }
+            let renamed = words.text != kept.threads[index].name ?? ""
+            kept.threads[index].name = words.text.isEmpty ? nil : words.text
+            kept.threads[index].picture = words.picture
+            kept.threads[index].named = time
+            note(!renamed ? "changed the group’s picture" : words.text.isEmpty ? "took the group’s name off" : "named the group “\(words.text)”", by: fid, at: time, to: index)
+            return
+        case .timer:
+            guard time >= kept.threads[index].timed ?? 0 else { return }
+            kept.threads[index].timer = words.ttl
+            kept.threads[index].timed = time
+            note(ChatTimer.said(words.ttl ?? 0), by: fid, at: time, to: index)
+            return
+        default: break
+        }
         guard let line = kept.threads[index].lines.firstIndex(where: { $0.id == words.target && !$0.notice }) else { return }
-        if words.kind == .reaction {
+        if words.kind == .read {
+            let read = kept.threads[index].lines[line].time
+            if fid != you { kept.threads[index].seen = (kept.threads[index].seen ?? [:]).merging([fid: read]) { max($0, $1) } }
+        } else if words.kind == .rsvp {
+            guard kept.threads[index].lines[line].kind == .event else { return }
+            kept.threads[index].lines[line].rsvps = (kept.threads[index].lines[line].rsvps ?? [:]).merging([fid: words.text]) { $1 }
+            if fid == you { ChatReminders.set(for: kept.threads[index].lines[line], answer: words.text, host: membership.host) }
+        } else if words.kind == .reaction {
             kept.threads[index].lines[line].reactions[fid] = words.text.isEmpty ? nil : words.text
         } else if kept.threads[index].lines[line].fid == fid {
             kept.threads[index].lines[line].unsent = true
             kept.threads[index].lines[line].text = ""
             kept.threads[index].lines[line].reactions = [:]
+            kept.threads[index].lines[line].file = nil
+            kept.threads[index].lines[line].rsvps = nil
+            if kept.threads[index].lines[line].kind == .event { ChatReminders.remove(kept.threads[index].lines[line].id) }
+            kept.threads[index].lines[line].kind = nil
+            sweepFiles()
         }
+    }
+
+    private func note(_ text: String, by fid: UInt64, at time: Int64, to index: Int) {
+        add(ChatLine(id: "notice-\(UUID().uuidString)", fid: fid, time: time, text: text, notice: true), to: index)
+    }
+
+    /// Takes out lines past their time, here and on a tick while the app is open.
+    func tidy() {
+        let time = now()
+        typists = typists.mapValues { $0.filter { $0.value > time } }.filter { !$0.value.isEmpty }
+        guard kept.threads.contains(where: { $0.lines.contains { ($0.expires ?? .max) <= time } }) else { return }
+        for index in kept.threads.indices {
+            for line in kept.threads[index].lines where (line.expires ?? .max) <= time && line.kind == .event { ChatReminders.remove(line.id) }
+            kept.threads[index].lines.removeAll { ($0.expires ?? .max) <= time }
+            kept.threads[index].unread = min(kept.threads[index].unread, kept.threads[index].lines.count)
+        }
+        save()
+        sweepFiles()
     }
 
     private func add(_ line: ChatLine, to index: Int) {
@@ -259,9 +381,78 @@ final class NetworkChats {
         guard let index = kept.threads.firstIndex(where: { $0.id == id }), kept.threads[index].unread > 0 else { return }
         kept.threads[index].unread = 0
         save()
+        tellRead(id)
     }
 
-    private func save() {
+    /// Tells a chat you've read to its newest line, if you let people know.
+    private func tellRead(_ id: String) {
+        guard tells().reads, let index = kept.threads.firstIndex(where: { $0.id == id }),
+              let newest = kept.threads[index].lines.last(where: { $0.fid != you && !$0.notice && !$0.unsent }), kept.threads[index].told != newest.id else { return }
+        kept.threads[index].told = newest.id
+        queue(ChatWords(kind: .read, target: newest.id), id: Self.newID(), chat: id)
+    }
+
+    /// Your lines' readers, for the newest line of yours each has read. Nothing unless you let people know too.
+    func readers(of line: ChatLine, in thread: ChatThread) -> [UInt64] {
+        guard tells().reads, line.fid == you, let seen = thread.seen else { return [] }
+        let next = thread.lines.filter { $0.fid == you && !$0.notice && $0.time >= line.time }.drop { $0.id != line.id }.dropFirst().first
+        return thread.others(you).filter { fid in seen[fid].map { $0 >= line.time && $0 < next?.time ?? .max } ?? false }
+    }
+
+    // MARK: Typing
+
+    /// What the live socket said besides "new": `typing <chat> <member>`.
+    func hear(_ words: String) {
+        let parts = words.split(separator: " ")
+        guard parts.count == 3, parts[0] == "typing", let fid = UInt64(parts[2]), fid != you, let thread = thread(String(parts[1])), thread.members.contains(fid) else { return }
+        typists[thread.id, default: [:]][fid] = now() + 6
+        Task {
+            try? await Task.sleep(for: .seconds(6.5))
+            tidy()
+        }
+    }
+
+    /// You're typing, said at most every four seconds, if you let people know.
+    func typing(in chat: String) {
+        let time = now()
+        guard tells().typing, thread(chat)?.lines.isEmpty == false, typed.map({ $0.chat != chat || time - $0.at >= 4 }) ?? true else { return }
+        typed = (chat, time)
+        Task { try? await call { try await $0.typingInChat(chat) } }
+    }
+
+    // MARK: Files
+
+    /// A line's or message's file, opened, once it's here.
+    func opened(_ file: ChatFile) -> Data? {
+        store.sealedFile(file.hash).flatMap { try? ChatCrypto.openFile($0, file) }
+    }
+
+    /// Gets the files of lines that came without theirs, newest first: the network has them only a while.
+    private func fetchFiles() async {
+        let time = now()
+        let wanted = kept.threads.flatMap(\.lines).filter { $0.time > time - 30 * 86_400 }.sorted { $0.time > $1.time }.compactMap(\.file)
+            .filter { !$0.id.isEmpty && !fetching.contains($0.hash) && store.sealedFile($0.hash) == nil }
+        for file in wanted {
+            guard !Task.isCancelled else { return }
+            // One that's gone or isn't what its message says isn't asked for again this launch.
+            fetching.insert(file.hash)
+            let sealed = Box<Data>()
+            do { try await call { sealed.value = try await $0.chatFile(file.id) } } catch {
+                if case NetworkError.server(status: 404, _) = error { continue }
+                fetching.remove(file.hash)
+                continue
+            }
+            guard let data = sealed.value, (try? ChatCrypto.openFile(data, file)) != nil else { continue }
+            try? store.save(data, hash: file.hash)
+            arrived += 1
+        }
+    }
+
+    private func sweepFiles() {
+        store.keepFiles(Set(kept.threads.flatMap { $0.lines.compactMap(\.file?.hash) }))
+    }
+
+    func save() {
         do { try store.save(kept, membership) } catch { problem = "Couldn’t save your chats on this iPhone." }
     }
 
@@ -340,31 +531,78 @@ final class NetworkChats {
 
     func say(_ text: String, in chat: String, reply: String? = nil) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let words = ChatWords(text: text, target: reply)
-        guard words.isSound, let index = kept.threads.firstIndex(where: { $0.id == chat }) else { return }
-        let line = ChatLine(id: Self.newID(), fid: you, time: now(), text: text, reply: reply, state: .sending)
+        guard ChatWords(text: text, target: reply).isSound else { return }
+        say(ChatLine(id: Self.newID(), fid: you, time: now(), text: text, reply: reply, state: .sending), in: chat)
+    }
+
+    /// Shows a line of yours at once, with its chat's time limit, and sends it.
+    private func say(_ line: ChatLine, in chat: String) {
+        guard let index = kept.threads.firstIndex(where: { $0.id == chat }) else { return }
+        var line = line
+        line.ttl = kept.threads[index].ttl
+        line.expires = line.ttl.map { line.time + $0 }
         add(line, to: index)
+        typed = nil
         save()
-        queue(words, id: line.id, chat: chat)
+        queue(line.words, id: line.id, chat: chat)
+    }
+
+    func send(photo: NetworkImage, caption: String = "", in chat: String, reply: String? = nil) {
+        let caption = String(caption.trimmingCharacters(in: .whitespacesAndNewlines).prefix(ChatWords.maxCharacters))
+        attach(photo.data, type: photo.type, width: photo.thumbnail.width, height: photo.thumbnail.height, text: caption, kind: .photo, in: chat, reply: reply)
+    }
+
+    func send(voice: Data, seconds: Double, in chat: String, reply: String? = nil) {
+        guard seconds > 0 else { return }
+        attach(voice, type: ChatFile.voice, seconds: min(seconds, ChatFile.maxSeconds), kind: .voice, in: chat, reply: reply)
+    }
+
+    private func attach(_ data: Data, type: String, width: Int? = nil, height: Int? = nil, seconds: Double? = nil, text: String = "",
+                        kind: ChatWords.Kind, in chat: String, reply: String?) {
+        do {
+            let (file, sealed) = try ChatCrypto.sealFile(data, type: type, width: width, height: height, seconds: seconds)
+            try store.save(sealed, hash: file.hash)
+            say(ChatLine(id: Self.newID(), fid: you, time: now(), text: text, reply: reply, state: .sending, kind: kind, file: file), in: chat)
+        } catch { problem = "Couldn’t keep that on this iPhone." }
+    }
+
+    func send(event name: String, at: Int64, place: String, in chat: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines), place = place.trimmingCharacters(in: .whitespacesAndNewlines)
+        let line = ChatLine(id: Self.newID(), fid: you, time: now(), text: name, state: .sending, kind: .event, at: at, place: place.isEmpty ? nil : place)
+        guard line.words.isSound else { return }
+        say(line, in: chat)
+        answer(line.id, "yes", in: chat)
+    }
+
+    /// Yes, maybe or no to an event. A yes or a maybe reminds you an hour before.
+    func answer(_ event: String, _ answer: String, in chat: String) {
+        change(ChatWords(kind: .rsvp, text: answer, target: event), in: chat)
+    }
+
+    func name(_ chat: String, _ name: String, picture: Data?) {
+        change(ChatWords(kind: .group, text: String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(ChatWords.maxName)), picture: picture), in: chat)
+    }
+
+    /// How long messages from now on last, in seconds, or 0 for always. Those already sent keep the time they had.
+    func setTimer(_ seconds: Int64, in chat: String) { change(ChatWords(kind: .timer, ttl: seconds), in: chat) }
+
+    /// Something that isn't a line: done here at once, and told to the rest without a notification.
+    private func change(_ words: ChatWords, in chat: String) {
+        guard words.isSound, let index = kept.threads.firstIndex(where: { $0.id == chat }) else { return }
+        apply(words, from: you, to: index, time: now())
+        save()
+        queue(words, id: Self.newID(), chat: chat)
     }
 
     /// Your one emoji on a line; the same again takes it back.
     func react(_ emoji: String, to line: String, in chat: String) {
         guard let index = kept.threads.firstIndex(where: { $0.id == chat }), let found = kept.threads[index].lines.first(where: { $0.id == line }) else { return }
-        let words = ChatWords(kind: .reaction, text: found.reactions[you] == emoji ? "" : emoji, target: line)
-        guard words.isSound else { return }
-        apply(words, from: you, to: index)
-        save()
-        queue(words, id: Self.newID(), chat: chat)
+        change(ChatWords(kind: .reaction, text: found.reactions[you] == emoji ? "" : emoji, target: line), in: chat)
     }
 
     /// Takes a line of yours back from every device that kept it. One that read it already has read it.
     func unsend(_ line: String, in chat: String) {
-        guard let index = kept.threads.firstIndex(where: { $0.id == chat }) else { return }
-        let words = ChatWords(kind: .unsend, target: line)
-        apply(words, from: you, to: index)
-        save()
-        queue(words, id: Self.newID(), chat: chat)
+        change(ChatWords(kind: .unsend, target: line), in: chat)
     }
 
     /// The same message again, by the same ID, so a network that had it keeps one.
@@ -372,19 +610,22 @@ final class NetworkChats {
         guard let index = kept.threads.firstIndex(where: { $0.id == chat }),
               let at = kept.threads[index].lines.firstIndex(where: { $0.id == line && $0.state == .failed }) else { return }
         kept.threads[index].lines[at].state = .sending
-        queue(ChatWords(text: kept.threads[index].lines[at].text, target: kept.threads[index].lines[at].reply), id: line, chat: chat)
+        queue(kept.threads[index].lines[at].words, id: line, chat: chat)
     }
 
     func discard(_ line: String, in chat: String) {
         guard let index = kept.threads.firstIndex(where: { $0.id == chat }) else { return }
         kept.threads[index].lines.removeAll { $0.id == line && $0.state == .failed }
         save()
+        sweepFiles()
     }
 
     /// Takes a chat off this device. The others keep theirs, and a new message brings it back.
     func delete(_ chat: String) {
+        for line in thread(chat)?.lines ?? [] where line.kind == .event { ChatReminders.remove(line.id) }
         kept.threads.removeAll { $0.id == chat }
         save()
+        sweepFiles()
     }
 
     private func queue(_ words: ChatWords, id: String, chat: String) {
@@ -423,12 +664,29 @@ final class NetworkChats {
         let readers = listed.flatMap { fid, devices in devices.filter { kept.trust.trusts($0.deviceKey, of: fid) } }
         guard readers.contains(where: { device in listed.contains { $0.key != you && $0.value.contains(device) } }) else { throw ChatSendProblem.nobody }
         // Sealing for a full group is real work, so off the main actor.
+        let words = try await uploaded(words, id: id, chat: chat)
         let signer = try membership.signingKey, host = membership.host, fid = self.you, time = now()
         let sealed = try await Task.detached {
             try ChatCrypto.seal(words, id: id, host: host, members: thread.members, fid: fid, signer: signer, devices: readers, now: time)
         }.value
-        let quiet = words.kind != .text
-        try await call { try await $0.sendChat(sealed, quiet: quiet) }
+        let quiet = !words.kind.isLine, keep = words.kind.isLine ? words.ttl.flatMap { $0 > 0 ? $0 : nil } : nil
+        try await call { try await $0.sendChat(sealed, quiet: quiet, keep: keep) }
+    }
+
+    /// `words` once its file is at the network, which a line sent again needn't do twice.
+    private func uploaded(_ words: ChatWords, id: String, chat: String) async throws -> ChatWords {
+        guard var file = words.file, file.id.isEmpty else { return words }
+        guard let sealed = store.sealedFile(file.hash) else { throw ChatSendProblem.noFile }
+        let keep = words.ttl.flatMap { $0 > 0 ? $0 : nil }, answer = Box<String>()
+        try await call { answer.value = try await $0.putChatFile(sealed, keep: keep) }
+        file.id = answer.value ?? ""
+        if let index = kept.threads.firstIndex(where: { $0.id == chat }), let line = kept.threads[index].lines.firstIndex(where: { $0.id == id }) {
+            kept.threads[index].lines[line].file = file
+            save()
+        }
+        var words = words
+        words.file = file
+        return words
     }
 
     private static func newID() -> String { Data((0..<16).map { _ in UInt8.random(in: .min ... .max) }).hex }
@@ -438,16 +696,18 @@ enum ChatSendProblem: Error {
     /// Someone you verified has a device you haven't accepted.
     case newDevice
     case nobody
+    case noFile
 
     var message: String {
         switch self {
         case .newDevice: "Not sent. Someone here has a new device. Check their safety code first."
         case .nobody: "Not sent. Nobody else here can read chats yet. They need to open this version of the app once."
+        case .noFile: "Not sent. That file isn’t on this iPhone any more."
         }
     }
 }
 
 /// Carries an answer out of a client's closure.
-private final class Box<Value: Sendable>: @unchecked Sendable {
+final class Box<Value: Sendable>: @unchecked Sendable {
     var value: Value?
 }
