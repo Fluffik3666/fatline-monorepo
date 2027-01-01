@@ -41,7 +41,7 @@ The user needs:
 - **A Cloudflare account with its email address verified.** Cloudflare refuses Workers without that. Signing up sends the link.
 - **A Mac or Linux computer** with Node.js 22.18 or later, `git`, `curl`, and `jq`.
 
-Tell them first: **the network they get is a website for computers.** The Fatline app on TestFlight only opens networks Fatline has approved, so it won't open this one, and on a phone the network's pages say to use a computer. To have it on iPhones, they [build their own copy of the app](#on-an-iphone).
+Tell them first: **the network they get is a website, for computers and phones.** The Fatline app on TestFlight only opens networks Fatline has approved, so it won't open this one. To have an app on iPhones, with notifications, they [build their own copy of the app](#on-an-iphone).
 
 ### 1. Get the code
 
@@ -116,7 +116,7 @@ The link works once, within 5 minutes, and signs that browser in as the admin fo
 
 1. **Settings:** the network's name and how long posts are kept, if they weren't given. A picture is optional. [Stories](../docs/NETWORK.md#stories) are on, and can be turned off here.
 2. **Members:** Link for one person (it works once, for 7 days) or Link for a group (anyone, until it's turned off), then Copy.
-3. Send the link to a friend, who opens it on a computer. On a phone, it says to use one.
+3. Send the link to a friend, who opens it on a computer or a phone.
 
 Each person picks a username and saves a passkey when the link opens their account. Nobody gets in without an invite.
 
@@ -137,14 +137,14 @@ If all three work, the network is live. Tell the user:
 
 ## On an iPhone
 
-The iPhone app is in this repository, and a network works without it. What it adds is the network on a phone, notifications, and the [Lobby](../docs/NETWORK.md#lobby).
+The iPhone app is in this repository, and a network works without it. What it adds is notifications, and the [Lobby](../docs/NETWORK.md#lobby).
 
 **The Fatline app on TestFlight isn't for your network.** It only opens networks Fatline has approved. For your own members, build and share a copy of your own. These steps come from the code, and nobody has tried them from start to finish yet:
 
 1. **Get what it takes:** a Mac with Xcode 26.4 or later, a paid Apple Developer account, and iPhones on iOS 26.2 or later. There's no Android app.
 2. **Build it** with your team and your own bundle ID ([apple/README.md](../apple/README.md)). Your copy opens any network.
 3. **For notifications, run your own relay** ([push/README.md](../push/README.md)). Apple only takes notifications for an app from whoever holds that app's key, so Fatline's relay can't send yours. Name the relay in the app and in this network's `PUSH_RELAYS`.
-4. **Share it with your members** through your own TestFlight, and set `IPHONE_DOWNLOAD_URL` to its link. Set it even if you install from Xcode, to any https page of yours: until then the network's pages act as if there were no app, and phones are told to use a computer. With it, they offer the app on phones, and the admin pages also open from the app, in Settings, then Manage Network.
+4. **Share it with your members** through your own TestFlight, and set `IPHONE_DOWNLOAD_URL` to its link. Set it even if you install from Xcode, to any https page of yours: until then the network's pages act as if there were no app. With it, they offer the app on phones, and the admin pages also open from the app, in Settings, then Manage Network.
 
 ## What goes through Fatline
 
@@ -177,7 +177,7 @@ Each is `--var KEY=VALUE`.
 | --- | --- |
 | `PUSH_RELAYS` | The relays the network sends notifications through, separated by commas. Unset or `none`, the network sends no notifications. A relay passes sealed notes to Apple and can't read them, and a device naming one that isn't listed is refused. To run your own, for an app you build yourself, see [push/README.md](../push/README.md). Fatline's, `https://push.fatline.tech`, sends only for networks Fatline has approved |
 | `APPLE_APP_ID` | Optional, and only for apps whose Associated Domains name this network's domain. Their App IDs, such as `ABCDE12345.com.example.fatline`, separated by commas. The network then serves Apple's association file, so those apps open post links themselves. Invite links always open the web page. Anything not shaped like an App ID is ignored |
-| `IPHONE_DOWNLOAD_URL` | Where your members get an iPhone app that opens this network, such as your own TestFlight link. It must start with `https://`. The network's pages then offer the app, and a computer can sign in by showing it a code. Unless set, they never mention one, and tell a phone to use a computer ([On an iPhone](#on-an-iphone)) |
+| `IPHONE_DOWNLOAD_URL` | Where your members get an iPhone app that opens this network, such as your own TestFlight link. It must start with `https://`. The network's pages then offer the app, and a computer can sign in by showing it a code. Unless set, they never mention one ([On an iPhone](#on-an-iphone)) |
 | `FORMER_HOSTS` | Addresses the network had before `NETWORK_HOST`, separated by commas, for a network that moved. Each must still be a route on the Worker ([NETWORK.md](../docs/NETWORK.md#a-network-that-moves)) |
 | `STORAGE_LIMIT_GB` | The most the picture bucket may hold, in GB, such as `10` for R2's free allowance, which Cloudflare charges past and doesn't stop at. An upload that would pass it is refused. Set it before the bucket has anything in it: what was there before isn't counted. It limits what's stored, not how often it's read or written |
 | `DAILY_READS` | `off` drops the daily limit on each member's reads, for an account on Cloudflare's Workers Paid plan. Reads are still counted, in the database. Leave it unset on the free plan: there the account's database reads stop for the day once they run out, so one member could stop every network on it ([NETWORK.md](../docs/NETWORK.md#errors)) |
@@ -237,8 +237,7 @@ Cloudflare only deletes an empty bucket, so empty it first.
 | Some requests answer Cloudflare's error `1102` | A request went over the free plan's computing time | Open an issue with what you were doing. Workers Paid allows more |
 | Any route answers `500` | A binding is missing | `./deploy.sh --dry-run --name <name>` and compare its list of bindings |
 | Every API route answers `500` after an update, and the logs name the database's version | The network was made before version 60 of the database, which this code can't update | [Roll back](#updating) to the version before |
-| The Fatline app from TestFlight won't open the network | It only opens networks Fatline has approved | Use a computer's browser, or [build your own copy](#on-an-iphone) |
-| A phone says the network is for computers | It has no iPhone app to offer | The same |
+| The Fatline app from TestFlight won't open the network | It only opens networks Fatline has approved | Use the web app in a browser, or [build your own copy](#on-an-iphone) |
 | `npm run admin` says nobody is signed in as the admin | Nobody has used the admin link yet, or the admin signed out everywhere | Open the link from step 3, or sign in at the network's address with the admin's passkey, then run it again |
 | `npm run admin` says to run `deploy.sh` once more | The network was deployed before this command existed | Run it. It saves the network's address |
 | The admin code is refused | Someone already used it | The first `SELECT` in step 3 shows who |

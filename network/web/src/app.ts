@@ -1069,8 +1069,8 @@ async function letIn(joined: Identity, status: string): Promise<boolean> {
   return standing === "approved";
 }
 
-/** A phone, where the network's web app isn't served: its people go on in Fatline. */
-const onPhone = () => /Mobi|iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+/** Opened by the iPhone app to make a passkey: the person goes on there, not here. */
+const inApp = () => new URLSearchParams(location.search).get("in") === "app";
 
 /** The network as this browser's new session sees it, or null when it can't be read. */
 const networkNow = () => api.request<NetworkInfo>("GET", "/network").then((answer) => answer.data).catch(() => null);
@@ -1202,7 +1202,7 @@ const NOT_SIGNED_IN = "Your account is ready, but this page couldn't sign you in
 
 /**
  * Everything after the network took this device: joins, opens a session, and shows the done page. They're a
- * member by now, so a failure here is tried once more, and on a phone, which goes on in the app with the same
+ * member by now, so a failure here is tried once more, and opened from the iPhone app, which goes on with the same
  * passkey and never uses this session, it's the done page all the same.
  */
 async function arrive(lib: Joining, account: { fid: number; username: string }, device: Key, fatline?: "new" | "returning") {
@@ -1219,7 +1219,7 @@ async function arrive(lib: Joining, account: { fid: number; username: string }, 
   }).catch((error: unknown) => {
     if (refused(error)) throw error;
     console.error(error);
-    if (onPhone()) return true;
+    if (inApp()) return true;
     throw new NotSignedIn();
   });
   // Only now: until the session is open, a lost answer is asked for again with the same key.

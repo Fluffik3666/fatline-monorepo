@@ -20,8 +20,8 @@ const MANIFEST = "/.fatline-shell-files";
 const PICTURES = "fatline-pictures-1";
 /** How long a picture is kept, by when the network sent it, so one that was deleted doesn't stay on this computer. */
 const PICTURE_LIFE = 7 * 24 * 60 * 60 * 1000;
-/** The app's own pages (never phonePage, invite links, welcome-back, or /app-signin). */
-const PAGE = /^\/(?:|(?:saved|search)(?:\/p\/0x[0-9a-fA-F]{40})?|activity(?:\/p\/0x[0-9a-fA-F]{40})?|members(?:\/\d{1,16})?|settings(?:\/(?:browsers|passkeys|profile|sign-out|leave))?|p\/0x[0-9a-fA-F]{40})$/;
+/** The app's own pages (never invite links, welcome-back, or /app-signin). */
+const PAGE = /^\/(?:|(?:saved|search)(?:\/p\/0x[0-9a-fA-F]{40})?|activity(?:\/p\/0x[0-9a-fA-F]{40})?|members(?:\/\d{1,16})?|chats(?:\/0x[0-9a-fA-F]{64})?|settings(?:\/(?:browsers|passkeys|profile|sign-out|leave))?|p\/0x[0-9a-fA-F]{40})$/;
 
 /** This build's files, filled in as it's built (vite.config.ts): the script, the styles, and the code loaded on first use. */
 const FILES: string[] = ["__FATLINE_APP_FILES__"];
@@ -29,7 +29,7 @@ const FILES: string[] = ["__FATLINE_APP_FILES__"];
 /**
  * Fetches the document and every file this build has, and keeps them alongside the last build.
  * Run once, as this worker installs: a new build is a new worker, so the document and its files are
- * always from the same one. Never caches phonePage (only the web app's own document).
+ * always from the same one.
  */
 async function keepShell() {
   const response = await fetch("/", { cache: "no-cache" });

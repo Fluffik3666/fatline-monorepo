@@ -58,7 +58,7 @@ a, button, .input, .find select { transition: background-color var(--quick) ease
 .danger { color: var(--danger); }
 
 /* A rail on the canvas, then a panel for the tab, and another beside it for what you opened. */
-.app { height: 100vh; padding: 8px 8px 8px 0; display: flex; gap: 8px; overflow: hidden; background: var(--canvas); }
+.app { height: var(--shown, 100dvh); padding: 8px 8px 8px 0; display: flex; gap: 8px; overflow: hidden; background: var(--canvas); }
 .col, .pane { background: var(--paper); border: 1px solid var(--line); border-radius: var(--card); box-shadow: 0 1px 2px rgb(24 24 27 / 0.04); overflow: hidden; }
 .col { flex: 1 1 480px; min-width: 0; display: flex; flex-direction: column; container: col / inline-size; }
 .pane { flex: 1 1 320px; min-width: 0; max-width: var(--pane); display: flex; flex-direction: column; position: relative; }
@@ -591,4 +591,40 @@ button.poll-total:hover { text-decoration: underline; text-decoration-color: var
   .join-top { flex: none; }
   .join-foot { margin-top: 24px; }
   .join-line.one { margin-top: -5px; }
+}
+
+/* A tap shows by what it does, not by a blue flash. */
+html { -webkit-tap-highlight-color: transparent; }
+
+/* What only one of the two layouts shows. */
+.narrow { display: none; }
+
+/* A phone: the panel fills the screen over a bar of tabs, and what you open covers both. */
+@media (max-width: 720px) {
+  .wide { display: none; }
+  .narrow { display: revert; }
+  .tap.narrow { display: flex; }
+  .app { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); flex-direction: column-reverse; gap: 0; background: var(--paper); }
+  .col, .pane { border: 0; border-radius: 0; box-shadow: none; }
+  .col { flex: 1; min-height: 0; }
+  .rail { flex: none; margin: 0; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); flex-direction: row; gap: 0; border-top: 1px solid var(--line); background: var(--canvas); overflow: visible; }
+  .rail-row, .rail-find, .rail-label, .rail-note, .rail > .grow, .nav.wide { display: none; }
+  .nav { position: relative; flex: 1; height: 48px; padding: 0; flex-direction: column; justify-content: center; gap: 2px; font-size: 11px; line-height: 14px; color: var(--secondary); }
+  .nav .glyph, .nav .icon { width: 22px; height: 22px; }
+  .nav > .grow { flex: none; }
+  .nav[aria-current] { background: none; color: var(--action); }
+  .nav > .meta { display: none; }
+  .nav .count { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--action); color: var(--action-ink); font-size: 10px; line-height: 16px; text-align: center; }
+  .head { padding: 0 16px; }
+  .head .tap { margin-left: -4px; }
+  .head .tap.end { margin-right: -12px; }
+  .page { padding: 16px; gap: 20px; }
+  .item { min-height: 52px; }
+  .post > .body, .opened { font-size: 15px; }
+  /* iOS zooms in on a field whose letters are under 16. */
+  input, textarea, select, .input, .write, .chat-write textarea { font-size: 16px !important; }
+  .pane:not(:empty), .pane:is(.story-pane, .member-pane, [aria-label="Post"], [aria-label="Profile"]) { position: fixed; inset: 0; width: 100%; max-width: none; height: var(--shown, 100dvh); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); z-index: 2; box-shadow: none; }
+  /* An open chat has its own way back, and the field wants the room. */
+  .app:has(.chats.has-open) .rail { display: none; }
+  .toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
 }

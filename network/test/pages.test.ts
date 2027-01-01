@@ -7,8 +7,6 @@ import { useCabin } from "./fixtures.ts";
 /** Pages outside the API, and old builds. Against the real Worker on a local D1, with a network of this file's own. */
 
 const fixture = useCabin({ IPHONE_DOWNLOAD_URL: "https://testflight.apple.com/join/example" });
-/** A computer gets the web app at a post's link; a phone gets the page with the button. */
-const phone = { headers: { "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1" } };
 
 describe("older iPhone builds, and the older Mac app", () => {
   const ask = (path: string, headers: Record<string, string>, method = "GET") =>
@@ -36,31 +34,21 @@ describe("older iPhone builds, and the older Mac app", () => {
   });
 });
 
-describe("links to posts", () => {
-  test("a post's page shows nothing from the post", async () => {
-    const hash = "0x" + "ab".repeat(20);
-    const response = await fixture.network.fetch(`/p/${hash}`, phone);
-    assert.equal(response.status, 200);
-    const html = await response.text();
-    assert.match(html, /Open in Fatline/);
-    assert.ok(html.includes(`id="open" href="fatline://open?network=${encodeURIComponent(fixture.network.host)}&amp;post=${hash}"`));
-    assert.equal((await fixture.network.fetch("/m/anything")).status, 404);
-  });
-
+describe("links that open the app", () => {
   test("tries the app once as it loads, with a script its CSP allows by hash", async () => {
-    const scriptOf = async (hash: string) => {
-      const response = await fixture.network.fetch(`/p/${hash}`, phone);
+    const scriptOf = async (key: string) => {
+      const response = await fixture.network.fetch(`/w/${key}`);
       const scripts = [...(await response.text()).matchAll(/<script>([\s\S]*?)<\/script>/g)].map((found) => found[1]!);
       assert.equal(scripts.length, 1);
       return { script: scripts[0]!, csp: response.headers.get("content-security-policy") ?? "" };
     };
-    const { script, csp } = await scriptOf("0x" + "ab".repeat(20));
+    const { script, csp } = await scriptOf("0x" + "ab".repeat(32));
     assert.equal(script, OPEN_SCRIPT);
     // The hash of the text as the browser reads it, between the tags.
     const hash = createHash("sha256").update(script).digest("base64");
     assert.equal(csp, `default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${hash}'; frame-ancestors 'none'`);
-    // Nothing from the address is in the script, so one hash covers every post's page.
-    assert.deepEqual(await scriptOf("0x" + "cd".repeat(20)), { script, csp });
+    // Nothing from the address is in the script, so one hash covers every link's page.
+    assert.deepEqual(await scriptOf("0x" + "cd".repeat(32)), { script, csp });
   });
 
   test("Apple's association file is missing without APPLE_APP_ID", async () => {

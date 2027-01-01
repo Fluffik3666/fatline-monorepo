@@ -335,7 +335,7 @@ const REMOVE_WORDS = "Deletes their posts, replies and likes, and blocks them. T
 function linkPage(context: Context, viewer: Viewer, csrf: string, fid: number, made: { link: string; username: string | null }, signedOut: boolean): Page {
   const name = nameOf(fid, made.username);
   const mine = fid === viewer.fid;
-  const opens = iphoneApp(context.env) ? "It opens on an iPhone with Fatline, or in a browser." : "It opens in a computer’s browser.";
+  const opens = iphoneApp(context.env) ? "It opens on an iPhone with Fatline, or in a browser." : "It opens in a browser.";
   const words = mine
     ? `Open it on the device you want to sign in. Whoever opens it first is signed in as you. ${opens}`
     : `Send it only to ${name}. Whoever opens it first is signed in as them. ${opens}`;

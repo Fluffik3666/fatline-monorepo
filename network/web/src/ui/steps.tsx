@@ -14,12 +14,6 @@ function onApplePhone(): boolean {
   return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 }
 
-/** Android has no Fatline app, and the web app is for computers: someone there would join and have no way in. */
-const onAndroid = () => typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
-
-/** A phone or tablet that says so, which the server never gives the web app (web.ts, onPhone). */
-const onPhone = () => typeof navigator !== "undefined" && /Mobi|iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-
 /** An iPhone whose Safari is from before the iOS the app needs. Safari says its own version truly, and iOS's not. */
 const oldPhone = () => onApplePhone() && Number(/Version\/(\d+)/.exec(navigator.userAgent)?.[1] ?? 99) < 27;
 
@@ -78,24 +72,6 @@ function Help({ retention }: { retention?: string }) {
 
 const openApp = () => `fatline://open?network=${encodeURIComponent(location.host)}`;
 
-function PhoneActions({ joined = false }: { joined?: boolean }) {
-  if (inApp() && joined) return <div class="ob-step"><a class="ob-btn" href={`fatline://joined?network=${encodeURIComponent(location.host)}`}>Back to Fatline</a></div>;
-  return <div class="ob-step">
-    <a class="ob-btn" href={openApp()}>Open Fatline</a>
-    {iphoneApp && <a class="ob-quiet" href={iphoneApp} onClick={() => copyText(location.origin)}>Get Fatline</a>}
-  </div>;
-}
-
-export function PhonePage() {
-  const info = useWelcome();
-  const name = info.name ?? location.hostname;
-  return <div class="ob"><Help retention={info.retention} /><main class="ob-col">
-    <div class="ob-mark"><Mark name={name} icon={info.icon} iconDark={info.iconDark} /></div>
-    <h1 class="ob-disp">{name}</h1>
-    {iphoneApp ? <PhoneActions /> : <p class="ob-det">{COMPUTERS}</p>}
-  </main></div>;
-}
-
 function Code({ url, caption, icon }: { url?: string; caption: string; icon?: string | null }) {
   const [code, setCode] = useState<{ d: string; size: number } | null | "failed">(null);
   useEffect(() => {
@@ -151,7 +127,7 @@ export function SignIn() {
       {problem && <p class="ob-fn ob-err" role="alert">{problem}</p>}
       {older && <button class="ob-quiet" disabled={busy || offline} onClick={() => void usePasskey(true)}>Use an older passkey</button>}
     </div>
-    {offline ? <p class="ob-det">You're offline. Try again when you're back.</p> : iphoneApp && <Code url={link?.url} icon={icon} caption="Or scan with Fatline" />}
+    {offline ? <p class="ob-det">You're offline. Try again when you're back.</p> : iphoneApp && !onApplePhone() && <Code url={link?.url} icon={icon} caption="Or scan with Fatline" />}
   </main></div>;
 }
 
@@ -165,18 +141,6 @@ function SafariPage({ name }: { name: string }) {
       <a class="ob-btn" href={`x-safari-https://${location.host}${location.pathname}`}>Open in Safari</a>
       <button class="ob-quiet" onClick={() => void copyText(location.origin + location.pathname).then(setCopied)}>{copied ? "Copied" : "Copy link"}</button>
     </div>
-  </main></div>;
-}
-
-/** An invite opened on a phone that has no way into this network, before a passkey is made there. */
-function NoAppPage({ name, line }: { name: string; line: string }) {
-  const { invite } = useApp();
-  const [copied, setCopied] = useState(false);
-  return <div class="ob"><main class="ob-col">
-    <div class="ob-mark"><Mark name={name} icon={invite?.icon} iconDark={invite?.iconDark} /></div>
-    <h1 class="ob-disp">{name}</h1>
-    <p class="ob-det">{line}</p>
-    <div class="ob-step"><button class="ob-btn" onClick={() => void copyText(location.origin + location.pathname).then(setCopied)}>{copied ? "Copied" : "Copy link"}</button></div>
   </main></div>;
 }
 
@@ -229,8 +193,6 @@ export function JoinAccount() {
     if (trouble) setProblem(trouble);
   };
   const name = invite?.name ?? location.host;
-  if (onPhone() && !inApp() && !iphoneApp) return <NoAppPage name={name} line={COMPUTERS} />;
-  if (onAndroid()) return <NoAppPage name={name} line={NO_ANDROID} />;
   if (blocked) return <SafariPage name={name} />;
   return <div class="ob"><Help retention={info.retention} /><main class="ob-col">
     <div class="ob-mark"><Mark name={name} icon={invite?.icon} iconDark={invite?.iconDark} /></div>
@@ -293,9 +255,6 @@ function JoinStep({ title, about, line, wrong, children, field, height, onBack, 
   return <div class="ob join">{onSubmit ? <form {...look} onSubmit={onSubmit}>{inside}</form> : <main {...look}>{inside}</main>}</div>;
 }
 
-const COMPUTERS = "This network works on a computer. Open this link there.";
-const NO_ANDROID = "There’s no Android app yet. Use an iPhone or a computer.";
-const NEEDS_IOS = "Fatline needs iOS 27. Update your iPhone first.";
 
 /** What Fatline can and can't see. The privacy page says the same: change them together. */
 function HowItWorks({ words = "How it works" }: { words?: string }) {
@@ -457,11 +416,10 @@ export function FatlineJoin() {
     setProblem("");
     settle(await joinWithFatline(typed, refused), step);
   };
-  if (onAndroid()) return <JoinStep title={`Join ${name}`} line={NO_ANDROID}><CopyLink /></JoinStep>;
   if (blocked) return <JoinStep title={`Join ${name}`}><a class="ob-btn" href={`x-safari-https://${location.host}${location.pathname}`}>Open in Safari</a><CopyLink out /></JoinStep>;
   const alert = problem || (offline ? "You're offline. Try again when you're back." : "");
   if (step === "land") return <JoinStep title={`Join ${name}`} wrong={!!alert}
-    line={alert || (oldPhone() ? NEEDS_IOS : <>{name} is a private network on Fatline, an app for private social networks. <HowItWorks words="Learn more" /></>)}>
+    line={alert || <>{name} is a private network on Fatline, an app for private social networks. <HowItWorks words="Learn more" /></>}>
     <button class="ob-btn" type="button" disabled={busy} onClick={() => { setTries(0); go("create"); }}>I’m new to Fatline</button>
     <button class="ob-btn out" type="button" disabled={busy} onClick={() => void signIn()}>{busy ? "Signing in…" : "I’m already on a Fatline network"}</button>
   </JoinStep>;
@@ -493,10 +451,9 @@ function FatlineDone() {
   const open = inApp() ? `fatline://joined?network=${encodeURIComponent(location.host)}` : openApp();
   const get = (first: boolean) => iphoneApp && <a class={`ob-btn${first ? "" : " out"}`} href={iphoneApp} onClick={() => copyText(location.origin)}>Get Fatline</a>;
   const into = (first: boolean) => <a class={`ob-btn${first ? "" : " out"}`} href={open}>Open Fatline</a>;
-  return <JoinStep title="You’re in" line={oldPhone() ? NEEDS_IOS : !phone && iphoneApp && <Code url={location.origin + "/"} caption="On your iPhone" />}>
-    {!phone ? <button class="ob-btn" type="button" onClick={() => void enterApp()}>Open {done.name}</button>
-      : inApp() ? into(true)
-      : done.fatline === "new" ? <>{get(true)}{into(false)}</> : <>{into(true)}{get(false)}</>}
+  const web = <button class="ob-btn" type="button" onClick={() => void enterApp()}>Open {done.name}</button>;
+  return <JoinStep title="You’re in" line={!phone && iphoneApp && <Code url={location.origin + "/"} caption="On your iPhone" />}>
+    {inApp() ? into(true) : phone && iphoneApp && !oldPhone() ? <>{web}{get(false)}</> : web}
   </JoinStep>;
 }
 
@@ -507,10 +464,10 @@ export function DonePage() {
   return <div class="ob"><Help retention={done.retention} /><main class="ob-col">
     <Avatar fid={fid} username={done.username} size={96} />
     <h1 class="ob-disp">You’re in</h1>
-    {iphoneApp && oldPhone() && <p class="ob-det">{NEEDS_IOS}</p>}
-    {inApp() || (iphoneApp && onApplePhone()) ? <PhoneActions joined /> : <>
-      <div class="ob-step"><button class="ob-btn" onClick={() => void enterApp()}>Open {done.name}</button></div>
-      {iphoneApp && <Code url={location.origin + "/"} caption="On your iPhone" />}
+    {inApp() ? <div class="ob-step"><a class="ob-btn" href={`fatline://joined?network=${encodeURIComponent(location.host)}`}>Back to Fatline</a></div> : <>
+      <div class="ob-step"><button class="ob-btn" onClick={() => void enterApp()}>Open {done.name}</button>
+        {iphoneApp && onApplePhone() && !oldPhone() && <a class="ob-quiet" href={iphoneApp} onClick={() => copyText(location.origin)}>Get the iPhone app</a>}</div>
+      {iphoneApp && !onApplePhone() && <Code url={location.origin + "/"} caption="On your iPhone" />}
     </>}
   </main></div>;
 }
@@ -635,7 +592,7 @@ export function DeadInvite() {
   return <div class="ob"><main class="ob-col">
     <div class="ob-mark"><FatlineMark /></div>
     <h1 class="ob-disp">{heading}</h1>
-    {iphoneApp || inApp() ? <a class="ob-quiet" href={openApp()}>Open Fatline</a> : !onPhone() && <a class="ob-quiet" href="/">Sign in</a>}
+    {inApp() ? <a class="ob-quiet" href={openApp()}>Open Fatline</a> : <a class="ob-quiet" href="/">Sign in</a>}
   </main></div>;
 }
 

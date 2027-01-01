@@ -77,7 +77,7 @@ export function Rail() {
       {network?.chats ? <Link class="nav" href="/chats" current={main === "chats"} onHere={toTop} label={chatUnread ? `Chats, ${chatUnread} unread` : undefined}>
         <span class="glyph"><Icon name="bubble" /></span><span class="grow">Chats</span>{chatUnread ? <span class="count" aria-hidden="true">{chatUnread > 99 ? "99+" : chatUnread}</span> : null}
       </Link> : null}
-      <Link class="nav" href="/saved" current={main === "saved"} onHere={toTop}><span class="glyph"><Icon name="bookmark" /></span>Saved</Link>
+      <Link class="nav wide" href="/saved" current={main === "saved"} onHere={toTop}><span class="glyph"><Icon name="bookmark" /></span>Saved</Link>
       <span class="rail-label">Network</span>
       <Link class="nav" href="/members" current={main === "members"} onHere={toTop}><span class="glyph"><Icon name="people" /></span><span class="grow">Members</span><span class="meta" aria-hidden="true">{members.length || ""}</span></Link>
       <Link class="nav" href="/settings" current={main === "settings"} onHere={toTop}><span class="glyph"><Icon name="sliders" /></span>Settings</Link>
@@ -117,7 +117,8 @@ export function FeedColumn() {
   const you = network?.you;
   return (
     <main class="col">
-      <header class="head"><h1 class="title">Home</h1>{offline ? <span class="pill" role="status">Offline</span> : <span class="meta">{now.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</span>}</header>
+      <header class="head"><h1 class="title grow clip" title={network?.name}><span class="wide">Home</span><span class="narrow">{network?.name ?? "Home"}</span></h1>
+        <Link class="tap narrow" href="/search" label="Search"><Icon name="search" size={20} /></Link><Link class="tap end narrow" href="/saved" label="Saved"><Icon name="bookmark" size={20} /></Link>{offline ? <span class="pill" role="status">Offline</span> : <span class="meta wide">{now.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</span>}</header>
       <div class="scroll">
         <div class="page">
           <div class="hello">

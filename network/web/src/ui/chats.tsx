@@ -14,6 +14,8 @@ import { Avatar, Icon, Link, useApp } from "./bits.tsx";
  * the iPhone app's. Recording voice messages, locks and backups are the iPhone's alone.
  */
 
+/** A phone or tablet: no pointer to hover, so a tap shows a message's tools, and Return starts a new line. */
+const touch = () => matchMedia("(hover: none)").matches;
 const REACTIONS = ["❤️", "😂", "👍", "😮", "😢", "🔥"];
 const list = (names: string[]) => (names.length < 3 ? names.join(" and ") : `${names.slice(0, -1).join(", ")}, and ${names.at(-1)}`);
 const titleOf = (thread: Thread, you: number) => thread.name ?? list(others(thread, you).map(nameOf));
@@ -131,10 +133,18 @@ function Conversation({ chats, thread }: { chats: Chats; thread: Thread }) {
   const [replying, setReplying] = useState<Line | null>(null);
   const [editing, setEditing] = useState<Line | null>(null);
   const [lit, setLit] = useState("");
+  /** The message tapped, whose tools show. */
+  const [tapped, setTapped] = useState("");
   const scroll = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const toEnd = () => { const box = scroll.current; if (box && atEnd.current) box.scrollTop = box.scrollHeight; };
   useLayoutEffect(toEnd, [thread.lines.length]);
+  // A phone's keyboard takes half the height: the newest message stays above it.
+  useEffect(() => {
+    const sized = new ResizeObserver(toEnd);
+    if (scroll.current) sized.observe(scroll.current);
+    return () => sized.disconnect();
+  }, []);
   const change = (rest: Omit<ChatWords, "v">) => void chats.change(thread.id, { v: 1, ...rest });
   const show = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ block: "center" });
@@ -158,7 +168,7 @@ function Conversation({ chats, thread }: { chats: Chats; thread: Thread }) {
         {thread.lines.map((line, at) => {
           const before = thread.lines[at - 1];
           if (line.notice) return <p class="chat-notice" key={line.id}>{words(line, you)}</p>;
-          return <Bubble key={line.id} line={line} chats={chats} thread={thread} lit={lit === line.id} named={line.fid !== you && thread.members.length > 2 && (before?.fid !== line.fid || !!before?.notice)}
+          return <Bubble key={line.id} line={line} chats={chats} thread={thread} lit={lit === line.id} tools={tapped === line.id} tap={(on) => setTapped(on ? line.id : "")} named={line.fid !== you && thread.members.length > 2 && (before?.fid !== line.fid || !!before?.notice)}
             change={change} show={show} loaded={toEnd} reply={() => { setEditing(null); setReplying(line); }} edit={() => { setReplying(null); setEditing(line); }} />;
         })}
       </div>
@@ -172,14 +182,15 @@ function Conversation({ chats, thread }: { chats: Chats; thread: Thread }) {
   );
 }
 
-function Bubble({ line, chats, thread, named, lit, change, show, reply, edit, loaded }: {
-  line: Line; chats: Chats; thread: Thread; named: boolean; lit: boolean; change: (rest: Omit<ChatWords, "v">) => void; show: (id: string) => void; reply: () => void; edit: () => void; loaded: () => void;
+function Bubble({ line, chats, thread, named, lit, tools, tap, change, show, reply, edit, loaded }: {
+  line: Line; chats: Chats; thread: Thread; named: boolean; lit: boolean; tools: boolean; tap: (on: boolean) => void; change: (rest: Omit<ChatWords, "v">) => void; show: (id: string) => void; reply: () => void; edit: () => void; loaded: () => void;
 }) {
   const you = chats.fid, yours = line.fid === you;
   const quoted = line.reply ? thread.lines.find((each) => each.id === line.reply) : undefined;
   const reactions = Object.entries(line.reactions);
   return (
-    <article class={`chat-line${yours ? " yours" : ""}${lit ? " lit" : ""}`} id={line.id}>
+    <article class={`chat-line${yours ? " yours" : ""}${lit ? " lit" : ""}${tools ? " tapped" : ""}`} id={line.id}
+      onClick={(event) => { const on = event.target as Element; if (touch() && (on.closest(".chat-tools") || !on.closest("a, button, audio"))) tap(!tools && !on.closest(".chat-tools")); }}>
       {named ? <span class="meta strong">{nameOf(line.fid)}</span> : null}
       <div class="chat-hold">
         <div class={`bubble${line.state === "sending" ? " going" : ""}${line.unsent ? " unsent" : ""}`}>
@@ -275,7 +286,8 @@ function Writer({ chats, thread, replying, editing, done, add }: { chats: Chats;
   const [text, setText] = useState(editing?.text ?? drafts.get(thread.id) ?? "");
   const [problem, setProblem] = useState("");
   const field = useRef<HTMLTextAreaElement>(null), chooser = useRef<HTMLInputElement>(null);
-  useEffect(() => { field.current?.focus(); }, [replying, editing]);
+  // Not as a chat opens on a phone, where the keyboard would cover it.
+  useEffect(() => { if (!touch() || replying || editing) field.current?.focus(); }, [replying, editing]);
   useLayoutEffect(() => { const box = field.current; if (box) { box.style.height = "auto"; box.style.height = `${Math.min(box.scrollHeight, 160)}px`; } }, [text]);
   const typed = (next: string) => { setText(next); if (!editing) drafts.set(thread.id, next); };
   const go = () => {
@@ -306,7 +318,7 @@ function Writer({ chats, thread, replying, editing, done, add }: { chats: Chats;
       {problem ? <p class="meta danger" role="alert">{problem}</p> : null}
       <textarea ref={field} rows={1} maxLength={4000} placeholder="Message" aria-label="Message" value={text} onInput={(event) => typed(event.currentTarget.value)}
         onPaste={(event) => { const files = event.clipboardData?.files; if (files?.length) { event.preventDefault(); void photos(files); } }}
-        onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); go(); } else if (event.key === "Escape") done(); }} />
+        onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey && !touch() && !event.isComposing) { event.preventDefault(); go(); } else if (event.key === "Escape") done(); }} />
       <div class="chat-bar">
         <input ref={chooser} class="hidden" type="file" accept="image/*" multiple tabIndex={-1} aria-hidden="true" onChange={(event) => void photos(event.currentTarget.files)} />
         {editing ? null : <><button type="button" class="tool" aria-label="Add photos" onClick={() => chooser.current?.click()}><Icon name="photo" size={16} /></button>

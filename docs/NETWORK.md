@@ -929,7 +929,7 @@ request: <code>
 - The same device asking again with the link it spent gets `200` and the same answer, for a day, while the device is signed in.
 - Any other device key the network has seen is a `409`, `device-known`.
 
-`GET /b` is one page for every link. It reads nothing and is never sent a code. Its script sends the code on to the web app at `/welcome-back#<code>`, on phones too, in place of itself in the history. On a phone, where the network offers no iPhone app, the page only says to open the link on a computer, and nothing is spent. A code that's missing or cut short gets "This link isn't complete. Ask whoever sent it for a new one." The web app takes the code off its address at once, keeps it with a device key it makes, opens the link, joins and signs in, then asks for a passkey. A reload or a failure picks up where it stopped.
+`GET /b` is one page for every link. It reads nothing and is never sent a code. Its script sends the code on to the web app at `/welcome-back#<code>`, on phones too, in place of itself in the history. A code that's missing or cut short gets "This link isn't complete. Ask whoever sent it for a new one." The web app takes the code off its address at once, keeps it with a device key it makes, opens the link, joins and signs in, then asks for a passkey. A reload or a failure picks up where it stopped.
 
 Fatline for iPhone doesn't take the code itself. A member opens the link in a browser, saves a passkey there, and signs in to the app with it.
 
@@ -1042,8 +1042,8 @@ Only the key's holder can ask, and asking writes nothing, so a signature can be 
 
 The web app (`network/web`) is served by the network itself, so every request it makes is same-origin and its key works only there. Its content policy allows only its own files, plus `https://publish.x.com` for the cards below. The pages it answers are under [Web pages](#web-pages).
 
-- **Writes** are the same signed messages the apps send, signed by the browser's network key. A post's own `https` links ride along as embeds, up to two. Each write is drawn at once and kept on the computer until the network has it, so it waits out a lost connection, and is dropped, with the network's reason, if refused.
-- **Reads** are kept on the computer with their `ETag` and asked again with `If-None-Match`.
+- **Writes** are the same signed messages the apps send, signed by the browser's network key. A post's own `https` links ride along as embeds, up to two. Each write is drawn at once and kept on the device until the network has it, so it waits out a lost connection, and is dropped, with the network's reason, if refused.
+- **Reads** are kept on the device with their `ETag` and asked again with `If-None-Match`.
 - **Previews** come from the server (`Fatline-Previews: server`), except for a link to a post on X. The web app cards that itself from X's oEmbed, with the author's name and handle and the post's text and no picture, and sends it with `PUT /posts/{hash}/previews`: at once for a post from this browser, and after two minutes for one of the member's from an app, which usually sends its own.
 - **A link at the end of a post's text** is left out when a card under it says it. A link with no card stays, and so does one in the middle of the text.
 - **The admin pages** open from a one-time link. The iPhone app asks for one (`POST /admin-link`), or whoever holds the server's Cloudflare account writes one to its database (`npm run admin`), tied to the admin's newest live key. A browser's session can't ask for one. The web app tells the admin which to use.
@@ -1064,15 +1064,14 @@ A username is lowercase `a-z`, `0-9` and `-`, 1 to 20 characters, starting and e
 A post's link is `https://<host>/p/<hash>`. For a network that moved, a link with a host it had before counts as its own too ([A network that moves](#a-network-that-moves)).
 
 - **Inside the apps,** it opens the post on that network. As an embed, it shows as a quote: answers carry the post it names (`post` on the link embed), and its author hears of it as a quote in Activity, as with a `cast_id`.
-- **On a computer,** it opens the web app.
-- **On a phone,** where the network offers an iPhone app, the server answers with a page that says Open in Fatline and links to `fatline://open?network=<host>&post=<hash>`. The page tries that link once as it loads, and shows nothing from the post. Where it offers none, the page says to open the link on a computer.
-- **Optionally,** a server with `APPLE_APP_ID` set serves Apple's association file at `/.well-known/apple-app-site-association`, covering `/p/*` and `/w/*`, so an app whose Associated Domains name its domain opens these links without the page. Without the setting it's a `404`.
+- **Anywhere else,** on a computer or a phone, it opens the web app.
+- **Optionally,** a server with `APPLE_APP_ID` set serves Apple's association file at `/.well-known/apple-app-site-association`, covering `/p/*` and `/w/*`, so an app whose Associated Domains name its domain opens these links itself. Without the setting it's a `404`.
 
 ## Invite links
 
 An invite's link is `https://<host>/i/<code>`, which the admin sends.
 
-- **It always opens the web join,** on phones and computers alike, never the app, even where the app is installed: it isn't in Apple's association file. The account and its passkey are made there. On a phone, where the network offers no iPhone app, it says to open the link on a computer before anything is made.
+- **It always opens the web join,** on phones and computers alike, never the app, even where the app is installed: it isn't in Apple's association file. The account and its passkey are made there.
 - **Fatline for iPhone takes the link typed or pasted into Add Network,** and the same invite as `CODE@friends.example.com` or `fatline://join?network=<host>&invite=<code>`. It opens `/i/<code>?in=app` in a system browser sheet. That page ends with a link to `fatline://joined?network=<host>`, and the app then signs in with the passkey just made.
 - **A link preview shows the network,** for a code that can let someone in: the page's `<head>` has `og:title`, “You’re invited to join” and the network's name, and `og:image`, a 1200 × 630 PNG at `/i/<code>/card.png` that says the same beside the network's picture, or its first letter without one. A name with letters the server can't draw, such as Greek or an emoji, gets the network's picture by itself, or none. A dead or made-up code's page has neither, and its picture is a `404`.
 - **Loading the page spends nothing,** because link previews and link checkers load it too. Opening an account does.
@@ -1080,12 +1079,12 @@ An invite's link is `https://<host>/i/<code>`, which the admin sends.
 
 ## Web pages
 
-What a server answers outside `/api`. A phone is a user agent with `Mobi`, `iPhone`, `iPad`, `iPod` or `Android`.
+What a server answers outside `/api`. Phones and computers get the same pages.
 
 | Address | Answers |
 | --- | --- |
-| `/`, `/activity`, `/members`, `/members/<fid>`, `/saved`, `/search`, `/settings` and its panes, and `/p/<hash>` under `/activity`, `/saved` or `/search` | The web app. On a phone, a page that opens the iPhone app or links to where to get it, `IPHONE_DOWNLOAD_URL`. Without that setting, one line that says to use a computer |
-| `/` on a phone, with `PUBLIC_WELCOME=on` | A home page with the network's name, its picture and a link to open the app for that host. Without `IPHONE_DOWNLOAD_URL`, it says to use a computer instead |
+| `/`, `/activity`, `/members`, `/members/<fid>`, `/saved`, `/search`, `/chats`, `/chats/<id>`, `/settings` and its panes, and `/p/<hash>` under `/activity`, `/saved` or `/search` | The web app |
+| `/manifest.webmanifest` | What a phone keeps the web app by on its Home Screen. It names the network's address, never its name |
 | `/p/<hash>` | [Links to posts](#links-to-posts) |
 | `/i/<code>`, `/i/<code>/card.png` | [Invite links](#invite-links) |
 | `/b`, `/welcome-back` | [Welcome-back links](#welcome-back-links) |
