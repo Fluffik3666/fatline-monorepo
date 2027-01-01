@@ -56,7 +56,8 @@ img { display: block; }
 
 /* The three columns: a rail, the feed, and Activity or what you opened. */
 .app { height: 100vh; display: flex; justify-content: center; overflow: hidden; }
-.rail { flex: 0 0 var(--rail); padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+/* Never wider than its width, however long the network's name is: the name is cut short instead. */
+.rail { flex: 0 0 var(--rail); min-width: 0; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
 .col { flex: 1 1 480px; min-width: 0; max-width: var(--column); border-left: 1px solid var(--line); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
 .pane { flex: 1 1 320px; min-width: 0; max-width: var(--pane); display: flex; flex-direction: column; position: relative; }
 .scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
