@@ -107,15 +107,15 @@ export async function phonePage(context: Context, request: Request): Promise<Res
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Fatline</title>
 <style>
-:root { color-scheme: light dark; --paper: #fdfbf7; --ink: #0a2f1d; --outline: #c5cec6; }
-@media (prefers-color-scheme: dark) { :root { --paper: #121b16; --ink: #f0f1e9; --outline: #506256; } }
+:root { color-scheme: light dark; --paper: #ffffff; --ink: #1b1c1e; --outline: #d4d5d9; --action: #5e6ad2; --action-ink: #ffffff; }
+@media (prefers-color-scheme: dark) { :root { --paper: #08090a; --ink: #f7f8f8; --outline: #2e2f34; } }
 body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--paper); color: var(--ink);
-  font: 16px/22px Inter, -apple-system, system-ui, sans-serif; }
+  font: 14px/20px Inter, -apple-system, system-ui, sans-serif; }
 main { padding: 32px; max-width: 326px; display: flex; flex-direction: column; gap: 8px; }
 p { margin: 0 0 16px; }
-a { height: 44px; border-radius: 22px; line-height: 44px; text-align: center; text-decoration: none; font-weight: 600; color: var(--ink);
+a { height: 40px; border-radius: 6px; line-height: 40px; text-align: center; text-decoration: none; font-weight: 600; color: var(--ink);
   box-shadow: inset 0 0 0 1px var(--outline); }
-a#open { background: var(--ink); color: var(--paper); box-shadow: none; }
+a#open { background: var(--action); color: var(--action-ink); box-shadow: none; }
 </style></head>
 <body><main><p>On a phone, this private network is in Fatline for iPhone. On a computer, open this address in a browser.</p>
 <a id="open" href="${open}">Open in Fatline</a><a href="${get.replace(/&/g, "&amp;")}">Get Fatline for iPhone</a></main>

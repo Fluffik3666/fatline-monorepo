@@ -52,7 +52,7 @@ export function Rail() {
     <nav class="rail" aria-label={network?.name ?? "Fatline"}>
       <div class="rail-row">
         <Mark name={network?.name ?? ""} icon={network?.icon} iconDark={network?.iconDark} />
-        <span class="stack"><span class="name clip">{network?.name ?? ""}</span><span class="meta clip">{members.length ? `${members.length} ${members.length === 1 ? "member" : "members"}` : location.host}</span></span>
+        <span class="stack"><span class="name clip" title={network?.name}>{network?.name ?? ""}</span><span class="meta clip">{members.length ? `${members.length} ${members.length === 1 ? "member" : "members"}` : location.host}</span></span>
       </div>
       <Link class="nav" href="/" current={main === "home"} onHere={toTop}><span class="glyph"><Icon name="house" /></span>Home</Link>
       <Link class="nav" href="/activity" current={main === "activity"} onHere={toTop} label={count ? `Activity, ${count} new` : undefined}>
@@ -64,7 +64,7 @@ export function Rail() {
       <span class="grow" />
       {you ? (
         <Link class="rail-row you" href="/settings" current={main === "settings"} onHere={toTop} label={`${you.username}. Settings`}>
-          <Avatar fid={you.fid} username={you.username} src={you.avatar} />
+          <Avatar fid={you.fid} username={you.username} src={you.avatar} size={24} />
           <span class="stack"><span class="name clip">{you.username}</span><span class="meta clip">{you.displayName}</span></span>
           <Icon name="sliders" size={20} />
         </Link>
