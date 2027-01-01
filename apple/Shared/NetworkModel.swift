@@ -2877,7 +2877,8 @@ final class NetworkModel {
     /// the caller opens another: a phone's socket can die without closing, as when it changes networks, and
     /// the room went on waiting for a "new" that never came.
     private func holdLive(_ host: String, scope: String? = nil, heard: @escaping @MainActor @Sendable () async -> Void,
-                          pinged: @escaping @MainActor @Sendable () async -> Void = {}) async {
+                          pinged: @escaping @MainActor @Sendable () async -> Void = {},
+                          said: @escaping @MainActor @Sendable (String) -> Void = { _ in }) async {
         guard let socket = try? await signedIn(host, { try $0.lobbyLive(scope: scope) }) else { return }
         socket.resume()
         let pongs = LobbyPongs()
@@ -2888,6 +2889,7 @@ final class NetworkModel {
                         switch message {
                         case .string("new"): Task { await heard() }
                         case .string("pong"): pongs.heard()
+                        case .string(let words): Task { await said(words) }
                         default: break
                         }
                     }
@@ -2952,7 +2954,7 @@ final class NetworkModel {
         while !Task.isCancelled {
             guard let chats, let host = selectedHost else { return }
             await chats.refresh()
-            await holdLive(host, scope: "chats", heard: { await chats.refresh() }, pinged: {})
+            await holdLive(host, scope: "chats", heard: { await chats.refresh() }, pinged: { chats.tidy() }, said: { chats.hear($0) })
             guard !Task.isCancelled else { return }
             await chats.refresh()
             try? await Task.sleep(for: NetworkLobby.barPoll)

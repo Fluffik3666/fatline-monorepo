@@ -41,6 +41,8 @@
     </array>
     <key>NSCameraUsageDescription</key>
     <string>In-app camera for stories.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Fatline records voice messages while you hold a recording open in a chat.</string>
     <key>NSPhotoLibraryAddUsageDescription</key>
     <string>Fatline saves a picture to your library when you choose Save Image.</string>
     <key>ITSAppUsesNonExemptEncryption</key>

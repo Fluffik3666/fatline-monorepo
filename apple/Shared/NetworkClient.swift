@@ -1085,12 +1085,45 @@ struct NetworkClient: Sendable {
     }
 
     /// `POST /chats/messages`, with what `ChatCrypto.seal` made. `quiet` notifies nobody, for a reaction or an unsend.
-    func sendChat(_ sealed: [String: any Sendable], quiet: Bool) async throws {
+    /// `keep` is how long the network holds it for devices that haven't read it, or nil for its 30 days.
+    func sendChat(_ sealed: [String: any Sendable], quiet: Bool, keep: Int64? = nil) async throws {
         struct Answer: Decodable { let seq: Int64 }
         var body: [String: Any] = sealed
+        if let keep { body["keep"] = keep }
         if quiet { body["quiet"] = true }
         let _: Answer = try await call("POST", "chats/messages", json: body)
     }
+
+    /// `POST /chats/{chat}/typing`. Kept nowhere, so one that fails is nobody's to fix.
+    func typingInChat(_ chat: String) async throws {
+        try await expectNoContent("POST", "chats/\(chat)/typing", quiet: [404, 405])
+    }
+
+    /// `POST /chats/files`: a sealed file, and the ID the network gave it.
+    func putChatFile(_ sealed: Data, keep: Int64?) async throws -> String {
+        struct Answer: Decodable { let id: String }
+        let answer: Answer = try await call("POST", "chats/files", query: keep.map { [URLQueryItem(name: "keep", value: String($0))] } ?? [],
+                                            bytes: sealed, contentType: "application/octet-stream")
+        return answer.id
+    }
+
+    func chatFile(_ id: String) async throws -> Data { try await chatBytes("chats/files/\(id)") }
+    func chatBackup() async throws -> Data { try await chatBytes("chats/backup") }
+
+    private func chatBytes(_ path: String) async throws -> Data {
+        guard let token = membership.token else { throw NetworkError.notSignedIn }
+        let (data, response) = try await send("GET", path, token: token)
+        guard response.statusCode == 200 else { throw Self.error(status: response.statusCode, data: data) }
+        return data
+    }
+
+    func putChatBackup(_ sealed: Data) async throws {
+        guard let token = membership.token else { throw NetworkError.notSignedIn }
+        let (data, response) = try await send("PUT", "chats/backup", bytes: sealed, token: token)
+        guard response.statusCode == 204 else { throw Self.error(status: response.statusCode, data: data) }
+    }
+
+    func deleteChatBackup() async throws { try await expectNoContent("DELETE", "chats/backup") }
 
     /// You watched a story, for its author's Seen by. Your own records nothing.
     func markSeen(_ hash: String) async throws {

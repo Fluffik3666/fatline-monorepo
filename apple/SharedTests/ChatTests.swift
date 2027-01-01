@@ -11,6 +11,9 @@ private final class FakeChatNetwork: @unchecked Sendable {
     private var members: [String: NetworkMembership] = [:]
     var listed: [Listed] = []
     var messages: [[String: Any]] = []
+    var files: [String: Data] = [:]
+    var backups: [UInt64: Data] = [:]
+    var typing: [String] = []
     /// Changes a message on its way out.
     var tamper: (@Sendable ([String: Any]) -> [String: Any])?
     var down = false
@@ -34,10 +37,12 @@ private final class FakeChatNetwork: @unchecked Sendable {
                 if down { throw URLError(.notConnectedToInternet) }
                 let token = String(request.value(forHTTPHeaderField: "authorization")!.dropFirst("Bearer ".count))
                 let me = members[token]!, key = try me.signingKey.publicKey.rawRepresentation.hex
-                let body = try request.httpBody.map { try JSONSerialization.jsonObject(with: $0) as! [String: Any] } ?? [:]
+                let sealed = request.value(forHTTPHeaderField: "content-type") == "application/octet-stream" ? request.httpBody : nil
+                let body = try sealed == nil ? request.httpBody.map { try JSONSerialization.jsonObject(with: $0) as! [String: Any] } ?? [:] : [:]
                 let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems?.first?.value ?? ""
                 let sender: [String: Any] = ["deviceKey": try me.ownSigner!.publicKey.hex, "approved": me.issued, "approval": me.approval]
                 var answer: [String: Any]?
+                let respond = { (data: Data, status: Int) in (data, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: [:])!) }
                 switch (request.httpMethod!, request.url!.lastPathComponent) {
                 case ("PUT", "key"):
                     listed.removeAll { $0.device["key"] as? String == key }
@@ -62,6 +67,16 @@ private final class FakeChatNetwork: @unchecked Sendable {
                         return tamper?(message) ?? message
                     }
                     answer = ["messages": out, "more": false]
+                case ("POST", "files"):
+                    let id = Data((0..<16).map { _ in UInt8.random(in: 0...255) }).base64URL
+                    files[id] = sealed!
+                    answer = ["id": id]
+                case ("PUT", "backup"): backups[me.fid] = sealed!
+                case ("DELETE", "backup"): backups[me.fid] = nil
+                case ("GET", "backup"): return backups[me.fid].map { respond($0, 200) } ?? respond(Data(#"{"message":"None"}"#.utf8), 404)
+                case ("POST", "typing"): typing.append(request.url!.pathComponents.dropLast().last!)
+                case ("GET", let id) where request.url!.pathComponents.contains("files"):
+                    return files[id].map { respond($0, 200) } ?? respond(Data(#"{"message":"Gone"}"#.utf8), 404)
                 default: XCTFail("\(request.url!)")
                 }
                 let data = try answer.map { try JSONSerialization.data(withJSONObject: $0) } ?? Data()
@@ -82,7 +97,9 @@ final class ChatTests: XCTestCase {
     override func tearDown() async throws {
         for account in accounts {
             try? KeychainValue<[ChatKey]>(account: account).remove()
+            try? KeychainValue<Data>(account: "\(account)-backup").remove()
             try? FileManager.default.removeItem(at: Self.file(account))
+            try? FileManager.default.removeItem(at: URL.temporaryDirectory.appending(path: "\(account).files"))
         }
     }
 
@@ -107,8 +124,8 @@ final class ChatTests: XCTestCase {
         return (again(membership, store), store, membership)
     }
 
-    private func again(_ membership: NetworkMembership, _ store: ChatStore) -> NetworkChats {
-        let client = NetworkClient(membership: membership, transport: network.transport), time = clock
+    private func again(_ membership: NetworkMembership, _ store: ChatStore, at: Int64? = nil) -> NetworkChats {
+        let client = NetworkClient(membership: membership, transport: network.transport), time = at ?? clock
         return NetworkChats(membership: membership, store: store, now: { time }) { work in try await work(client) }
     }
 
@@ -321,4 +338,204 @@ final class ChatTests: XCTestCase {
         XCTAssertEqual(mika.thread(id)?.lines.first?.state, .failed)
         XCTAssertTrue(mika.problem?.contains("Nobody else") == true)
     }
+
+    // MARK: Files, events, groups and timers
+
+    private static func photo() -> NetworkImage {
+        let context = CGContext(data: nil, width: 400, height: 300, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        context.setFillColor(CGColor(red: 0.1, green: 0.5, blue: 0.3, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 400, height: 300))
+        return NetworkImage(cgImage: context.makeImage()!, orientation: .up)!
+    }
+
+    func testAPhotoArrivesSealedAndOpens() async throws {
+        let (mika, mikas, _) = try phone(3), (sana, sanas, _) = try phone(7)
+        for phone in [mika, sana] { await phone.refresh() }
+        let id = mika.open(with: [7]), photo = Self.photo()
+        mika.send(photo: photo, caption: "the view", in: id)
+        await mika.settled()
+        let up = try XCTUnwrap(network.files.values.first)
+        XCTAssertNil(up.range(of: photo.data.prefix(64)), "the network has none of it")
+        XCTAssertEqual((up.count - 28) % ChatCrypto.filePadding, 0, "nor how large it was")
+        await sana.refresh()
+        let line = try XCTUnwrap(sana.thread(id)?.lines.first), file = try XCTUnwrap(line.file)
+        XCTAssertEqual(line.text, "the view")
+        XCTAssertEqual(sana.opened(file), photo.data)
+
+        mika.unsend(line.id, in: id)
+        await mika.settled()
+        await sana.refresh()
+        XCTAssertNil(sanas.sealedFile(file.hash), "unsent, it goes from every phone")
+        XCTAssertNil(mikas.sealedFile(file.hash))
+    }
+
+    func testAnotherFileInAPhotosPlaceIsRefused() async throws {
+        let (mika, _, _) = try phone(3), (sana, sanas, _) = try phone(7)
+        for phone in [mika, sana] { await phone.refresh() }
+        let id = mika.open(with: [7])
+        mika.send(photo: Self.photo(), in: id)
+        await mika.settled()
+        for key in network.files.keys { network.files[key] = Data(count: 40_000) }
+        await sana.refresh()
+        let file = try XCTUnwrap(sana.thread(id)?.lines.first?.file)
+        XCTAssertNil(sana.opened(file))
+        XCTAssertNil(sanas.sealedFile(file.hash))
+    }
+
+    func testAPhotoThatDidntGoIsSentAgainWhole() async throws {
+        let (mika, store, membership) = try phone(3), (sana, _, _) = try phone(7)
+        for phone in [mika, sana] { await phone.refresh() }
+        let id = mika.open(with: [7])
+        network.down = true
+        mika.send(photo: Self.photo(), in: id)
+        await mika.settled()
+        network.down = false
+        let relaunched = again(membership, store)
+        relaunched.retry(try XCTUnwrap(relaunched.thread(id)?.lines.first?.id), in: id)
+        await relaunched.settled()
+        await sana.refresh()
+        XCTAssertNotNil(try sana.opened(XCTUnwrap(sana.thread(id)?.lines.first?.file)))
+    }
+
+    func testMessagesDisappearFromBothPhones() async throws {
+        let (mika, mikas, mikaIs) = try phone(3), (sana, sanas, sanaIs) = try phone(7)
+        for phone in [mika, sana] { await phone.refresh() }
+        let id = mika.open(with: [7])
+        mika.say("stays", in: id)
+        mika.setTimer(3_600, in: id)
+        mika.say("goes", in: id)
+        mika.send(photo: Self.photo(), in: id)
+        await mika.settled()
+        await sana.refresh()
+        XCTAssertEqual(sana.thread(id)?.timer, 3_600)
+        // Her answer takes the chat's time too.
+        sana.say("hers goes", in: id)
+        await sana.settled()
+        await mika.refresh()
+        XCTAssertEqual(network.messages.compactMap { $0["keep"] as? Int }, [3_600, 3_600, 3_600], "the network lets them go as well")
+        for (store, membership) in [(mikas, mikaIs), (sanas, sanaIs)] {
+            XCTAssertEqual(said(again(membership, store, at: clock + 3_599), id).count, 4)
+            let later = again(membership, store, at: clock + 3_600)
+            XCTAssertEqual(said(later, id), ["stays"])
+            XCTAssertEqual((try? FileManager.default.contentsOfDirectory(atPath: store.files.path())) ?? [], [])
+        }
+    }
+
+    func testAGroupsNameIsTheNewestWhateverOrderItComesIn() async throws {
+        let (mika, _, _) = try phone(3), (sana, _, _) = try phone(7), (dave, _, _) = try phone(9)
+        for phone in [mika, sana, dave] { await phone.refresh() }
+        let id = mika.open(with: [7, 9])
+        mika.name(id, "Bridge club", picture: Data([1, 2, 3]))
+        await mika.settled()
+        for phone in [sana, dave] {
+            await phone.refresh()
+            XCTAssertEqual(phone.thread(id)?.name, "Bridge club")
+            XCTAssertEqual(phone.thread(id)?.picture, Data([1, 2, 3]))
+        }
+        let pair = mika.open(with: [7])
+        mika.name(pair, "not a group", picture: nil)
+        XCTAssertNil(mika.thread(pair)?.name)
+    }
+
+    func testAnEventGathersAnswers() async throws {
+        let (mika, _, _) = try phone(3), (sana, _, _) = try phone(7)
+        for phone in [mika, sana] { await phone.refresh() }
+        let id = mika.open(with: [7])
+        mika.send(event: "Dinner", at: clock + 86_400, place: "Mika’s", in: id)
+        await mika.settled()
+        await sana.refresh()
+        let event = try XCTUnwrap(sana.thread(id)?.lines.first)
+        XCTAssertEqual([event.text, event.place], ["Dinner", "Mika’s"])
+        XCTAssertEqual(event.rsvps, [3: "yes"])
+        sana.answer(event.id, "maybe", in: id)
+        sana.answer(event.id, "no", in: id)
+        await sana.settled()
+        await mika.refresh()
+        XCTAssertEqual(mika.thread(id)?.lines.first?.rsvps, [3: "yes", 7: "no"])
+    }
+
+    func testReadingAndTypingAreSaidOnlyByThoseWhoTurnThemOn() async throws {
+        let (mika, _, _) = try phone(3), (sana, _, _) = try phone(7)
+        for phone in [mika, sana] { await phone.refresh(); phone.tells = { ChatTells() } }
+        let id = mika.open(with: [7])
+        mika.say("hi", in: id)
+        await mika.settled()
+        await sana.refresh()
+        sana.onScreen = id
+        sana.typing(in: id)
+        await sana.settled()
+        XCTAssertEqual(network.messages.count, 1)
+        sana.onScreen = nil
+
+        for phone in [mika, sana] { phone.tells = { ChatTells(reads: true, typing: true) } }
+        mika.say("still there?", in: id)
+        await mika.settled()
+        await sana.refresh()
+        sana.onScreen = id
+        await sana.settled()
+        await mika.refresh()
+        let thread = try XCTUnwrap(mika.thread(id))
+        XCTAssertEqual(mika.readers(of: thread.lines.last!, in: thread), [7])
+        mika.hear("typing \(id) 7")
+        XCTAssertEqual(mika.typists[id]?.keys.map { $0 }, [7])
+        mika.hear("typing \(id) 9")
+        XCTAssertEqual(mika.typists[id]?.count, 1, "nobody outside the chat")
+    }
+
+    func testChatsKeptByTheLastVersionStillRead() throws {
+        let old = #"{"id":"0x01","fid":3,"time":5,"text":"hi","reactions":[],"unsent":false,"state":"sent","unconfirmed":false,"notice":false}"#
+        XCTAssertEqual(try JSONDecoder().decode(ChatLine.self, from: Data(old.utf8)).text, "hi")
+        let thread = #"{"id":"0x02","members":[3,7],"lines":[\#(old)],"unread":1}"#
+        XCTAssertEqual(try JSONDecoder().decode(ChatThread.self, from: Data(thread.utf8)).unread, 1)
+    }
+
+    // MARK: Backups
+
+    func testARecoveryCodeReadsBackHoweverItsTyped() throws {
+        for _ in 0..<50 {
+            let code = ChatBackup.newCode(), text = ChatBackup.text(code)
+            XCTAssertEqual(text.count, 39)
+            XCTAssertEqual(try ChatBackup.code(text), code)
+            XCTAssertEqual(try ChatBackup.code(text.lowercased().replacingOccurrences(of: "0", with: "o").replacingOccurrences(of: "1", with: "l").replacingOccurrences(of: " ", with: "-")), code)
+        }
+        XCTAssertThrowsError(try ChatBackup.code("ABCD"))
+    }
+
+    func testANewPhoneGetsItsChatsBackWithTheCodeAlone() async throws {
+        let (mika, _, _) = try phone(3), (sana, _, _) = try phone(7)
+        for phone in [mika, sana] { await phone.refresh() }
+        let id = mika.open(with: [7])
+        mika.say("keep this", in: id)
+        await mika.settled()
+        mika.verify(7, try await XCTUnwrapAsync(await mika.safetyCode(with: 7)))
+        mika.setTimer(3_600, in: id)
+        mika.say("not this", in: id)
+        await mika.settled()
+        let code = try await mika.startBackups()
+        XCTAssertNil(network.backups[3]?.range(of: Data("keep this".utf8)))
+
+        let (new, _, _) = try phone(3)
+        await new.refresh()
+        do {
+            try await new.restore(ChatBackup.text(ChatBackup.newCode()))
+            XCTFail("opened with another code")
+        } catch { XCTAssertEqual(error as? ChatBackup.Problem, .wrongCode) }
+        try await new.restore(code.lowercased())
+        XCTAssertEqual(said(new, id), ["keep this"])
+        XCTAssertTrue(new.isVerified(7))
+        XCTAssertEqual(new.recoveryCode, code)
+        new.say("back", in: id)
+        await new.settled()
+        XCTAssertEqual(new.thread(id)?.lines.last?.state, .sent)
+        XCTAssertEqual(new.yourNewDevices, 1, "the old phone isn't trusted until you say so")
+
+        // Restoring again doubles nothing.
+        try await new.restore(code)
+        XCTAssertEqual(said(new, id), ["keep this", "back"])
+        try await new.stopBackups()
+        XCTAssertNil(network.backups[3])
+    }
+
+    private func XCTUnwrapAsync<Value>(_ value: Value?) throws -> Value { try XCTUnwrap(value) }
 }

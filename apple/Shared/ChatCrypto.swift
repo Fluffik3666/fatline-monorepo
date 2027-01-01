@@ -35,26 +35,80 @@ struct ChatKey: Codable, Equatable, Sendable {
     }
 }
 
+/// A sealed photo or voice message: where the network keeps it, and the key that opens it, which only the
+/// message it's in carries.
+struct ChatFile: Codable, Equatable, Hashable, Sendable {
+    /// Empty until it's gone up.
+    var id: String
+    let key: Data
+    /// The SHA-256 of the sealed bytes, so the network can't give another in its place. Names it on this device.
+    let hash: String
+    let type: String
+    var width: Int? = nil
+    var height: Int? = nil
+    /// How long a voice message is.
+    var seconds: Double? = nil
+
+    static let pictures: Set<String> = ["image/jpeg", "image/png", "image/gif"]
+    static let voice = "audio/mp4"
+    static let maxSeconds: Double = 5 * 60
+
+    var isSound: Bool {
+        id.count == 22 && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") } && key.count == 32
+            && Data(hex: hash)?.count == 32 && (Self.pictures.contains(type) || type == Self.voice)
+            && (1...20_000).contains(width ?? 1) && (1...20_000).contains(height ?? 1) && (0...(Self.maxSeconds + 5)).contains(seconds ?? 0)
+    }
+}
+
 /// What a message says, once opened.
 struct ChatWords: Codable, Equatable, Sendable {
-    enum Kind: String, Codable, Sendable { case text, reaction, unsend }
+    enum Kind: String, Codable, Sendable {
+        case text, photo, voice, event
+        /// About another message: one emoji, an answer to an event, how far someone read, or taking one back.
+        case reaction, rsvp, read, unsend
+        /// About the chat: its name and picture, and how long its messages last.
+        case group, timer
+
+        /// Something said, which has a line of its own and notifies.
+        var isLine: Bool { [.text, .photo, .voice, .event].contains(self) }
+    }
 
     static let maxCharacters = 4_000
+    static let maxName = 40
+    static let maxEvent = 120
+    /// A group's picture goes inside the message, small, so a new phone's backup has it too.
+    static let maxPicture = 8 * 1024
+    /// What a chat's messages can last, in seconds: a day, a week, four weeks, or as long as you keep them.
+    static let timers: [Int64] = [0, 3_600, 86_400, 604_800, 2_419_200]
 
     var v = 1
     var kind = Kind.text
-    /// The words, or a reaction's one emoji, empty to take yours back.
+    /// The words, a caption, an event's or group's name, a reaction's one emoji (empty to take yours back), or
+    /// yes, maybe or no to an event.
     var text = ""
-    /// The message a reply answers, a reaction is on, or an unsend takes back.
+    /// The message a reply answers, a reaction or an answer is to, an unsend takes back, or the newest one read.
     var target: String? = nil
+    var file: ChatFile? = nil
+    /// An event's time, in Unix seconds, and place.
+    var at: Int64? = nil
+    var place: String? = nil
+    /// How long after it's sent this message goes, or for `timer`, those after it will.
+    var ttl: Int64? = nil
+    var picture: Data? = nil
 
     /// Whether an honest app could have sent this.
     var isSound: Bool {
-        guard v == 1 else { return false }
+        guard v == 1, text.count <= Self.maxCharacters, ttl.map(Self.timers.contains) ?? true else { return false }
         switch kind {
-        case .text: return !text.isEmpty && text.count <= Self.maxCharacters
+        case .text: return !text.isEmpty
+        case .photo: return file.map { $0.isSound && ChatFile.pictures.contains($0.type) } ?? false
+        case .voice: return file.map { $0.isSound && $0.type == ChatFile.voice && ($0.seconds ?? 0) > 0 } ?? false
+        case .event: return !text.isEmpty && text.count <= Self.maxEvent && (place?.count ?? 0) <= Self.maxEvent && (at ?? 0) > 0 && (at ?? 0) < 32_503_680_000
         case .reaction: return target != nil && text.count <= 1 && text.utf8.count <= 64
-        case .unsend: return target != nil
+        case .rsvp: return target != nil && ["yes", "maybe", "no"].contains(text)
+        case .read, .unsend: return target != nil
+        case .group: return text.count <= Self.maxName && (picture?.count ?? 0) <= Self.maxPicture
+        case .timer: return ttl != nil
         }
     }
 }
@@ -215,7 +269,7 @@ enum ChatCrypto {
     private static func context(chat: String, id: String) -> Data { Data("Fatline chat body\nchat: \(chat)\nmessage: \(id)".utf8) }
 
     /// One 0x80, then zeros up to a multiple of `padding` (ISO/IEC 7816-4).
-    static func padded(_ data: Data) -> Data {
+    static func padded(_ data: Data, to padding: Int = padding) -> Data {
         let size = (data.count / padding + 1) * padding
         return data + [0x80] + Data(count: size - data.count - 1)
     }
@@ -223,6 +277,25 @@ enum ChatCrypto {
     static func unpadded(_ data: Data) -> Data? {
         guard let end = data.lastIndex(where: { $0 != 0 }), data[end] == 0x80 else { return nil }
         return Data(data[..<end])
+    }
+
+    // MARK: Files
+
+    /// Files are padded to a multiple of this, so a voice message's length isn't on show.
+    static let filePadding = 32 * 1024
+
+    /// `data` sealed with a key made for it alone.
+    static func sealFile(_ data: Data, type: String, width: Int? = nil, height: Int? = nil, seconds: Double? = nil) throws -> (file: ChatFile, sealed: Data) {
+        let key = SymmetricKey(size: .bits256)
+        guard let sealed = try AES.GCM.seal(padded(data, to: filePadding), using: key, authenticating: Data("Fatline chat file".utf8)).combined else { throw Problem.unreadable }
+        return (ChatFile(id: "", key: key.withUnsafeBytes { Data($0) }, hash: sha256(sealed).hex, type: type, width: width, height: height, seconds: seconds), sealed)
+    }
+
+    static func openFile(_ sealed: Data, _ file: ChatFile) throws -> Data {
+        guard sha256(sealed).hex == file.hash else { throw Problem.notGenuine }
+        let plain = try AES.GCM.open(AES.GCM.SealedBox(combined: sealed), using: SymmetricKey(data: file.key), authenticating: Data("Fatline chat file".utf8))
+        guard let data = unpadded(plain) else { throw Problem.unreadable }
+        return data
     }
 
     // MARK: The safety code
