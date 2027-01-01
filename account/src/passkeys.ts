@@ -91,11 +91,15 @@ export async function useOptions(env: Env, what: string, now: number) {
   return { challenge: base64url(await mint(env, what, now)), rpId: RP_ID, userVerification: "required" as const, timeout: CHALLENGE_LIFE * 1000 };
 }
 
-/** Says that `account` just used its passkey, or a pass, on `host`. Runs only if the statement before it changed a row. */
+/**
+ * Says that `account` just used its passkey, or a pass, on `host`, and that the account stays for good, since that
+ * network may know it from now on. Runs only if the statement before it changed a row.
+ */
 export async function granting(env: Env, account: Account, host: string, now: number) {
-  return env.DB.prepare(`INSERT INTO grants (account, host, network_id, expires) SELECT ?1, ?2, ?3, ?4 WHERE changes() = 1
+  const grant = env.DB.prepare(`INSERT INTO grants (account, host, network_id, expires) SELECT ?1, ?2, ?3, ?4 WHERE changes() = 1
       ON CONFLICT (account, host) DO UPDATE SET expires = excluded.expires`)
     .bind(account.id, host, await networkId(account.seed, host), now + GRANT_LIFE);
+  return [grant, env.DB.prepare("UPDATE accounts SET kept = 1 WHERE id = ? AND kept = 0 AND changes() = 1").bind(account.id)];
 }
 
 /**
@@ -124,13 +128,13 @@ export async function make(
   const account: Account = { id, name, seed: randomId(32) };
   const [spent, opened] = await env.DB.batch([
     spending(env, challenge!),
-    env.DB.prepare(`INSERT INTO accounts (id, name, seed, created) SELECT ?1, ?2, ?3, ?4
+    env.DB.prepare(`INSERT INTO accounts (id, name, seed, created, kept) SELECT ?1, ?2, ?3, ?4, ?6
         WHERE changes() = 1 AND NOT EXISTS (SELECT 1 FROM credentials WHERE id = ?5) ON CONFLICT (id) DO NOTHING`)
-      .bind(id, name, account.seed, now, credential),
+      .bind(id, name, account.seed, now, credential, host === undefined ? 0 : 1),
     env.DB.prepare(`INSERT INTO credentials (id, account, public_key, sign_count, synced, label, added)
         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE changes() = 1`)
       .bind(credential, id, publicKey, passkey.signCount, passkey.synced ? 1 : 0, typeof label === "string" ? label.trim().slice(0, 64) || null : null, now),
-    ...(host === undefined ? [] : [await granting(env, account, host, now)]),
+    ...(host === undefined ? [] : await granting(env, account, host, now)),
   ]);
   if (opened!.meta.changes === 1) return { ...account, again: false };
   const already = await there();
@@ -159,7 +163,7 @@ export async function use(env: Env, from: { used: unknown; origin: string; what:
     spending(env, challenge!),
     env.DB.prepare(`UPDATE credentials SET sign_count = ?1, used = ?2 WHERE id = ?3 AND changes() = 1
         AND (sign_count < ?1 OR (sign_count = 0 AND ?1 = 0))`).bind(signCount, now, id),
-    ...(host === undefined ? [] : [await granting(env, account, host, now)]),
+    ...(host === undefined ? [] : await granting(env, account, host, now)),
   ]);
   if (spent!.meta.changes === 0) return refuse("too-late");
   // Another use with a higher count landed between the read and the write.

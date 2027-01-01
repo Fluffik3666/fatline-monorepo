@@ -4,6 +4,8 @@ export interface Env {
   CHALLENGE_SECRET: string;
   /** `on`: a passkey nobody has answers `unknown`. Anything else: `refused`. */
   SIGNAL_UNKNOWN?: string;
+  /** `on`: the hourly job deletes accounts made in the app and never used on a network in 30 days. Anything else keeps them. */
+  CLEAR_UNUSED?: string;
   /** Per address, for requests with no live session. */
   UNSIGNED: RateLimit;
   /** Per session. */

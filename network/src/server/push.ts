@@ -22,7 +22,6 @@ import { usernames as allUsernames } from "./store.ts";
  * Nothing is tried again: a note that doesn't get through is a missed notification, never a lost post.
  */
 
-export const DEFAULT_RELAY = "https://push.fatline.tech";
 /** The most notes a relay takes in one call. */
 const NOTES_PER_CALL = 40;
 /** Calls to relays for one event, well inside the 50 requests a Worker on the free plan may make. */
@@ -68,11 +67,10 @@ function normalRelay(text: string): string | null {
   return url.href.replace(/\/+$/, "");
 }
 
-/** The relays PUSH_RELAYS lists, read on every use, so taking one off stops notes to it at once. */
+/** The relays PUSH_RELAYS lists, none unless set, read on every use, so taking one off stops notes to it at once. */
 export function relays(env: Env): string[] {
   const value = env.PUSH_RELAYS?.trim();
-  if (!value) return [DEFAULT_RELAY];
-  if (value.toLowerCase() === "none") return [];
+  if (!value || value.toLowerCase() === "none") return [];
   return value.split(",").flatMap((item) => normalRelay(item) ?? []);
 }
 

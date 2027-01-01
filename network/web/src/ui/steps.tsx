@@ -3,14 +3,12 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { checkAgain, checkUsername, enterApp, joinWithFatline, joinWithPasskey, linkWelcomeBack, previewInvite, readyFatline, readyPasskeySignIn, readyToJoin, retryWelcomeBack, route, runAppSignIn, saveWelcomeBackPasskey, setUpFatline, signInWithFatline, signInWithPasskey, skipSetUp, startLink, startOver, stopLink, useFatline } from "../app.ts";
 import type { FatlineTrouble } from "../app.ts";
 import { DOORWAY, tileColors } from "../../../src/protocol/tile.ts";
+import { iphoneApp } from "../lib/iphone.ts";
 import { nameAtOnce, nameLine } from "../lib/names.ts";
 import type { NameCheck } from "../lib/names.ts";
 import { Avatar, Icon, Mark, useApp } from "./bits.tsx";
 
-/** Where someone without Fatline gets it: the iPhone beta. */
-const TESTFLIGHT = "https://testflight.apple.com/join/SnTSSbrE";
-
-/** True on iPhone, iPad, or iPod (where Get Fatline / TestFlight is shown on the done page). */
+/** True on iPhone, iPad, or iPod (where Get Fatline is shown on the done page, on a network with an app to offer). */
 function onApplePhone(): boolean {
   if (typeof navigator === "undefined") return false;
   return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -18,6 +16,9 @@ function onApplePhone(): boolean {
 
 /** Android has no Fatline app, and the web app is for computers: someone there would join and have no way in. */
 const onAndroid = () => typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+
+/** A phone or tablet that says so, which the server never gives the web app (web.ts, onPhone). */
+const onPhone = () => typeof navigator !== "undefined" && /Mobi|iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
 /** An iPhone whose Safari is from before the iOS the app needs. Safari says its own version truly, and iOS's not. */
 const oldPhone = () => onApplePhone() && Number(/Version\/(\d+)/.exec(navigator.userAgent)?.[1] ?? 99) < 27;
@@ -67,7 +68,7 @@ function Help({ retention }: { retention?: string }) {
         <p>Only members can see what you post.</p>
         <p>A passkey signs you in with Face ID or Touch ID. No email or password.</p>
         <p>iCloud Keychain makes your passkey available on your Mac and iPhone. In Chrome, choose iCloud Keychain when asked.</p>
-        <p>On iPhone, get Fatline from TestFlight. Return here and tap Open Fatline to sign in.</p>
+        {iphoneApp && <p>On iPhone, get Fatline from TestFlight. Return here and tap Open Fatline to sign in.</p>}
         {retention && retention !== "forever" && <p>Posts disappear after {retention}.</p>}
         <button class="ob-btn" onClick={() => card.current?.close()}>Done</button>
       </div>
@@ -81,7 +82,7 @@ function PhoneActions({ joined = false }: { joined?: boolean }) {
   if (inApp() && joined) return <div class="ob-step"><a class="ob-btn" href={`fatline://joined?network=${encodeURIComponent(location.host)}`}>Back to Fatline</a></div>;
   return <div class="ob-step">
     <a class="ob-btn" href={openApp()}>Open Fatline</a>
-    <a class="ob-quiet" href={TESTFLIGHT} onClick={() => copyText(location.origin)}>Get Fatline</a>
+    {iphoneApp && <a class="ob-quiet" href={iphoneApp} onClick={() => copyText(location.origin)}>Get Fatline</a>}
   </div>;
 }
 
@@ -91,7 +92,7 @@ export function PhonePage() {
   return <div class="ob"><Help retention={info.retention} /><main class="ob-col">
     <div class="ob-mark"><Mark name={name} icon={info.icon} iconDark={info.iconDark} /></div>
     <h1 class="ob-disp">{name}</h1>
-    <PhoneActions />
+    {iphoneApp ? <PhoneActions /> : <p class="ob-det">{COMPUTERS}</p>}
   </main></div>;
 }
 
@@ -150,7 +151,7 @@ export function SignIn() {
       {problem && <p class="ob-fn ob-err" role="alert">{problem}</p>}
       {older && <button class="ob-quiet" disabled={busy || offline} onClick={() => void usePasskey(true)}>Use an older passkey</button>}
     </div>
-    {offline ? <p class="ob-det">You're offline. Try again when you're back.</p> : <Code url={link?.url} icon={icon} caption="Or scan with Fatline" />}
+    {offline ? <p class="ob-det">You're offline. Try again when you're back.</p> : iphoneApp && <Code url={link?.url} icon={icon} caption="Or scan with Fatline" />}
   </main></div>;
 }
 
@@ -167,14 +168,14 @@ function SafariPage({ name }: { name: string }) {
   </main></div>;
 }
 
-/** An invite opened on Android, before a passkey is made there. */
-function AndroidPage({ name }: { name: string }) {
+/** An invite opened on a phone that has no way into this network, before a passkey is made there. */
+function NoAppPage({ name, line }: { name: string; line: string }) {
   const { invite } = useApp();
   const [copied, setCopied] = useState(false);
   return <div class="ob"><main class="ob-col">
     <div class="ob-mark"><Mark name={name} icon={invite?.icon} iconDark={invite?.iconDark} /></div>
     <h1 class="ob-disp">{name}</h1>
-    <p class="ob-det">{NO_ANDROID}</p>
+    <p class="ob-det">{line}</p>
     <div class="ob-step"><button class="ob-btn" onClick={() => void copyText(location.origin + location.pathname).then(setCopied)}>{copied ? "Copied" : "Copy link"}</button></div>
   </main></div>;
 }
@@ -228,7 +229,8 @@ export function JoinAccount() {
     if (trouble) setProblem(trouble);
   };
   const name = invite?.name ?? location.host;
-  if (onAndroid()) return <AndroidPage name={name} />;
+  if (onPhone() && !inApp() && !iphoneApp) return <NoAppPage name={name} line={COMPUTERS} />;
+  if (onAndroid()) return <NoAppPage name={name} line={NO_ANDROID} />;
   if (blocked) return <SafariPage name={name} />;
   return <div class="ob"><Help retention={info.retention} /><main class="ob-col">
     <div class="ob-mark"><Mark name={name} icon={invite?.icon} iconDark={invite?.iconDark} /></div>
@@ -291,6 +293,7 @@ function JoinStep({ title, about, line, wrong, children, field, height, onBack, 
   return <div class="ob join">{onSubmit ? <form {...look} onSubmit={onSubmit}>{inside}</form> : <main {...look}>{inside}</main>}</div>;
 }
 
+const COMPUTERS = "This network works on a computer. Open this link there.";
 const NO_ANDROID = "There’s no Android app yet. Use an iPhone or a computer.";
 const NEEDS_IOS = "Fatline needs iOS 27. Update your iPhone first.";
 
@@ -311,15 +314,33 @@ function HowItWorks({ words = "How it works" }: { words?: string }) {
   </>;
 }
 
-/** How much of the page shows above the keyboard, so the buttons at its foot ride over it. */
+/**
+ * How much of the page shows above the keyboard, so the buttons at its foot ride over it. As the keyboard opens,
+ * iOS also moves the page up to show the field, which would leave the title under the bar at the top: the page
+ * goes back to its start, and `--top` follows what iOS still shows lower down.
+ */
 function useShownHeight() {
   const [height, setHeight] = useState<number | undefined>(undefined);
   useEffect(() => {
     const view = window.visualViewport;
     if (!view) return;
-    const look = () => setHeight(innerHeight - view.height > 100 ? view.height : undefined);
+    const page = document.documentElement;
+    const look = () => {
+      // By the zoom too, so zooming in isn't taken for a keyboard.
+      const typing = page.clientHeight - view.height * view.scale > 100;
+      setHeight(typing ? view.height : undefined);
+      // On a phone on its side there's less room than the title, field and button need, so it stays free to move.
+      const held = typing && view.height >= 193;
+      if (held && scrollY > 0) scrollTo(0, 0);
+      page.style.setProperty("--top", held ? `${view.offsetTop}px` : "0px");
+    };
     view.addEventListener("resize", look);
-    return () => view.removeEventListener("resize", look);
+    view.addEventListener("scroll", look);
+    return () => {
+      view.removeEventListener("resize", look);
+      view.removeEventListener("scroll", look);
+      page.style.removeProperty("--top");
+    };
   }, []);
   return height;
 }
@@ -470,9 +491,9 @@ function FatlineDone() {
   if (!done) return null;
   const phone = onApplePhone() || inApp();
   const open = inApp() ? `fatline://joined?network=${encodeURIComponent(location.host)}` : openApp();
-  const get = (first: boolean) => <a class={`ob-btn${first ? "" : " out"}`} href={TESTFLIGHT} onClick={() => copyText(location.origin)}>Get Fatline</a>;
+  const get = (first: boolean) => iphoneApp && <a class={`ob-btn${first ? "" : " out"}`} href={iphoneApp} onClick={() => copyText(location.origin)}>Get Fatline</a>;
   const into = (first: boolean) => <a class={`ob-btn${first ? "" : " out"}`} href={open}>Open Fatline</a>;
-  return <JoinStep title="You’re in" line={oldPhone() ? NEEDS_IOS : !phone && <Code url={location.origin + "/"} caption="On your iPhone" />}>
+  return <JoinStep title="You’re in" line={oldPhone() ? NEEDS_IOS : !phone && iphoneApp && <Code url={location.origin + "/"} caption="On your iPhone" />}>
     {!phone ? <button class="ob-btn" type="button" onClick={() => void enterApp()}>Open {done.name}</button>
       : inApp() ? into(true)
       : done.fatline === "new" ? <>{get(true)}{into(false)}</> : <>{into(true)}{get(false)}</>}
@@ -486,10 +507,10 @@ export function DonePage() {
   return <div class="ob"><Help retention={done.retention} /><main class="ob-col">
     <Avatar fid={fid} username={done.username} size={96} />
     <h1 class="ob-disp">You’re in</h1>
-    {oldPhone() && <p class="ob-det">{NEEDS_IOS}</p>}
-    {onApplePhone() || inApp() ? <PhoneActions joined /> : <>
+    {iphoneApp && oldPhone() && <p class="ob-det">{NEEDS_IOS}</p>}
+    {inApp() || (iphoneApp && onApplePhone()) ? <PhoneActions joined /> : <>
       <div class="ob-step"><button class="ob-btn" onClick={() => void enterApp()}>Open {done.name}</button></div>
-      <Code url={location.origin + "/"} caption="On your iPhone" />
+      {iphoneApp && <Code url={location.origin + "/"} caption="On your iPhone" />}
     </>}
   </main></div>;
 }
@@ -614,7 +635,7 @@ export function DeadInvite() {
   return <div class="ob"><main class="ob-col">
     <div class="ob-mark"><FatlineMark /></div>
     <h1 class="ob-disp">{heading}</h1>
-    <a class="ob-quiet" href={openApp()}>Open Fatline</a>
+    {iphoneApp || inApp() ? <a class="ob-quiet" href={openApp()}>Open Fatline</a> : !onPhone() && <a class="ob-quiet" href="/">Sign in</a>}
   </main></div>;
 }
 

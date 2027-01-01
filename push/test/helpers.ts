@@ -130,13 +130,15 @@ export function fakeApple(answers: Record<string, { status: number; reason?: str
   return { fetcher, calls };
 }
 
-export function environment(options: { handles?: number; senders?: number; apps?: string } = {}) {
+export function environment(options: { handles?: number; senders?: number; apps?: string; approval?: string; approved?: string } = {}) {
   const { db, sqlite, rows } = fakeD1();
   const handles = fakeLimiter(options.handles ?? 1000);
   const senders = fakeLimiter(options.senders ?? 1000);
   const env = {
     DB: db,
     APPS: options.apps ?? `${APP},${DEV_APP}`,
+    ...(options.approval === undefined ? {} : { APPROVAL: options.approval }),
+    ...(options.approved === undefined ? {} : { APPROVED_NETWORKS: options.approved }),
     HANDLES: handles.limiter,
     SENDERS: senders.limiter,
     APNS_KEY: KEY.pem,

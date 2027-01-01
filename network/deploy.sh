@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys this folder as a Fatline network on your Cloudflare account, checks it, and prints a code
+# Deploys this folder as a Fatline network on your Cloudflare account, checks it, and prints a link
 # that makes you its admin. Run it again with the same --name to update. ./deploy.sh --help, or SETUP.md.
 set -euo pipefail
 cd "$(dirname "$0")"

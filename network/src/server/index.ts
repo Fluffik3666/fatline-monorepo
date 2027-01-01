@@ -1,6 +1,6 @@
 import * as admin from "./admin.ts";
 import { adminLink, adminPages } from "./adminpages.ts";
-import { adminFidStatement, dailyReadsOn, fatlineAccountOn, formerHosts, hostFor, oldPasskeysOff, pqRequiredOn, settleAdmin } from "./env.ts";
+import { adminFidStatement, dailyReadsOn, fatlineAccountOn, formerHosts, hostFor, iphoneApp, oldPasskeysOff, pqRequiredOn, settleAdmin } from "./env.ts";
 import { movedAnswer } from "./moved.ts";
 import { openAccount, openAccountOptions } from "./accounts.ts";
 import * as fatlineAccount from "./fatline-account.ts";
@@ -27,9 +27,9 @@ import * as lobby from "./lobby.ts";
 import { fontResponse, inviteCard } from "./invite.ts";
 import { settings, settingValue } from "./store.ts";
 import { serveIcon } from "./icon.ts";
-import { appSiteAssociation, backPage, browserPage, openPage } from "./links.ts";
+import { appSiteAssociation, backPage, browserPage, computerPage, openPage } from "./links.ts";
 import { tooOld, turnedAway, turnedAwayAnswer, updateRequired } from "./appversion.ts";
-import { phonePage, webFile, webInvitePage, webPage, webWorker } from "./web.ts";
+import { onPhone, phonePage, webFile, webInvitePage, webPage, webWorker } from "./web.ts";
 import { insecure, secured } from "./transport.ts";
 import { addressBlock } from "./hosts.ts";
 import { countDaily, countRead, DAILY, enforceDaily, FREE_READ } from "./daily.ts";
@@ -412,9 +412,12 @@ const surfaces: Surface[] = [
   { path: /^\/icon-dark$/, methods: ["GET", "HEAD"], limit: "PICTURES", database: false, handler: (c, r) => serveIcon(c.env, r, "dark") },
   // The web app's fonts, which read nothing.
   { path: /^\/i\/fonts\/([^/]+)$/, methods: ["GET", "HEAD"], limit: "none", database: false, handler: (_c, _r, m) => fontResponse(m[1]!) },
-  { path: /^\/p\/(0x[0-9a-fA-F]{40})$/, methods: ["GET"], limit: "none", database: false, handler: (c, _r, m) => openPage(c.host, m[1]!.toLowerCase()) },
+  { path: /^\/p\/(0x[0-9a-fA-F]{40})$/, methods: ["GET"], limit: "none", database: false, handler: (c, r, m) =>
+    onPhone(r) && !iphoneApp(c.env) ? computerPage("This post is in a private Fatline network. Open the link in a computer's browser.") : openPage(c.host, m[1]!.toLowerCase()) },
   // A welcome-back link, whose code rides after the #. Reads nothing.
-  { path: /^\/b$/, methods: ["GET"], limit: "none", database: false, handler: (c) => backPage(c.host) },
+  { path: /^\/b$/, methods: ["GET"], limit: "none", database: false, handler: (c, r) =>
+    // Before the link is spent, on a phone with no way in.
+    onPhone(r) && !iphoneApp(c.env) ? computerPage("This link signs you back in to a private Fatline network. Open it in a computer's browser.") : backPage(c.host) },
   // Where that page sends the code on, still after the #, to the web app: on a phone too, for one
   // without Fatline. Reads nothing.
   { path: /^\/welcome-back$/, methods: ["GET", "HEAD"], limit: "none", database: false, handler: (c, r) => webPage(c, r, true) },

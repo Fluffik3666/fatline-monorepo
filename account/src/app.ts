@@ -12,6 +12,11 @@ import { make, makeOptions, nameOf, use, useOptions, type Account } from "./pass
 
 export const SESSION_LIFE = 10 * 60;
 export const PASS_LIFE = 2 * 60;
+/**
+ * Accounts a day one address can start, finished or not (an IPv6 address by its /64): room for a big gathering on one Wi-Fi.
+ * Joining on a network's page isn't counted here, since that takes an invite.
+ */
+export const CREATES_PER_DAY = 50;
 const BODY_LIMIT = 64 * 1024;
 const HOST = /^(?=.{1,253}$)[a-z0-9.-]+(:\d{1,5})?$/;
 const DEVICE_KEY = /^[0-9a-f]{64}$/;
@@ -48,6 +53,15 @@ async function pass(env: Env, account: string, body: Record<string, unknown>, no
   return json({ pass: made });
 }
 
+/** Counts one new account for this address today, or answers false at the cap. One statement, so racing calls can't pass it. */
+async function countCreation(env: Env, address: string, now: number) {
+  const day = Math.floor(now / 86_400);
+  const row = await env.DB.prepare(`INSERT INTO creations (address, day, count) VALUES (?1, ?2, 1)
+      ON CONFLICT (address, day) DO UPDATE SET count = count + 1 WHERE count < ?3 RETURNING count`)
+    .bind(await sha256Hex(`${day}:${address}`), day, CREATES_PER_DAY).first();
+  return row !== null;
+}
+
 const tooMany = () => fail("Too many requests. Try again in a minute.", 429, { "Retry-After": "60" });
 
 const ROUTES = new Set(["/app/options", "/app/signin", "/app/create/options", "/app/create", "/app/pass"]);
@@ -82,6 +96,9 @@ async function answer(request: Request, env: Env, clock: () => number): Promise<
       return startSession(env, await use(env, { used: body.passkey, origin: APP_ORIGIN, what: words.appGet() }, now), now);
     case "/app/create/options": {
       const name = nameOf(body.name);
+      if (!(await countCreation(env, address, now))) {
+        return fail("Too many new accounts from here today. Try again tomorrow.", 429, { "Retry-After": String(86_400 - (now % 86_400)) });
+      }
       return json(await makeOptions(env, name, (account) => words.appCreate(account, name), now));
     }
     case "/app/create": {

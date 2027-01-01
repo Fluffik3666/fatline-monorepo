@@ -26,7 +26,9 @@
   "vars": {
     // The only apps the relay sends for, as Apple topics: your FATLINE_BUNDLE_ID, and with .dev for
     // Debug builds. Any other gets 400 at registration. Your APNs key must be from the same team.
-    "APPS": "com.example.fatline,com.example.fatline.dev"
+    "APPS": "com.example.fatline,com.example.fatline.dev",
+    // Optional: only some networks may send. README.md, Approved networks.
+    // "APPROVED_NETWORKS": "*.example.com,book.example.org", "APPROVAL": "on"
   },
   // Secrets, never in the repo: APNS_KEY (the .p8's contents), APNS_KEY_ID, APNS_TEAM_ID. See README.md.
   "observability": { "enabled": false }

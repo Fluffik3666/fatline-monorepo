@@ -2,7 +2,7 @@ import XCTest
 @testable import Fatline
 
 final class BuildFeedTests: XCTestCase {
-    private func feed(_ build: Int, link: String = "https://testflight.apple.com/join/SnTSSbrE") -> Data {
+    private func feed(_ build: Int, link: String = "https://testflight.apple.com/join/example") -> Data {
         Data(#"{"build": \#(build), "link": "\#(link)"}"#.utf8)
     }
 
@@ -24,12 +24,12 @@ final class BuildFeedTests: XCTestCase {
     func testANewerBuildStaysAvailableAfterItsOffer() {
         XCTAssertEqual(BuildFeed.newer(feed(10), than: 9)?.build, 10)
         XCTAssertNil(BuildFeed.newer(feed(10), than: 10))
-        XCTAssertNil(BuildFeed.newer(feed(10, link: "https://example.com/join/SnTSSbrE"), than: 9))
+        XCTAssertNil(BuildFeed.newer(feed(10, link: "https://example.com/join/example"), than: 9))
     }
 
     func testOnlyATestFlightLinkIsOffered() {
-        XCTAssertNil(BuildFeed.offer(feed(10, link: "https://example.com/join/SnTSSbrE"), current: 9, announced: 0))
-        XCTAssertNil(BuildFeed.offer(feed(10, link: "http://testflight.apple.com/join/SnTSSbrE"), current: 9, announced: 0))
+        XCTAssertNil(BuildFeed.offer(feed(10, link: "https://example.com/join/example"), current: 9, announced: 0))
+        XCTAssertNil(BuildFeed.offer(feed(10, link: "http://testflight.apple.com/join/example"), current: 9, announced: 0))
         XCTAssertNil(BuildFeed.offer(Data("not json".utf8), current: 9, announced: 0))
     }
 

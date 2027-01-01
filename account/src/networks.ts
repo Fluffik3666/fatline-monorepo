@@ -56,7 +56,7 @@ export async function redeem(env: Env, host: string, now: number, deviceKey: unk
   if (!account) return refuse("too-late");
   const [taken] = await env.DB.batch([
     env.DB.prepare("DELETE FROM passes WHERE id = ?").bind(id),
-    await granting(env, account, host, now),
+    ...await granting(env, account, host, now),
   ]);
   if (taken!.meta.changes === 0) return refuse("too-late");
   return answer(account, host);
@@ -71,6 +71,9 @@ export async function joined(env: Env, host: string, now: number, id: unknown, n
       ON CONFLICT (account, host) DO UPDATE SET name = excluded.name`)
     .bind(shown, now, host, networkIdOf(id)).run();
   if (meta.changes === 0) return refuse("refused");
+  // The pass already marked it to stay. This covers one opened by an older version, after a rollback.
+  await env.DB.prepare(`UPDATE accounts SET kept = 1 WHERE kept = 0
+      AND id = (SELECT account FROM memberships WHERE host = ? AND network_id = ?)`).bind(host, networkIdOf(id)).run();
 }
 
 /**

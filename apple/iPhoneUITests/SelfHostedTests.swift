@@ -247,6 +247,87 @@ final class SelfHostedTests: XCTestCase {
         snap("Joined with the invite")
     }
 
+    /// Set up on a network that's live, with an account made for it, in two runs: `join` while it takes only its own
+    /// passkeys, then `use` once it takes the Fatline one. The account server is the build's own. `signin` instead of
+    /// `join` is for an account this simulator already has a passkey for. `refused`, after `use`, is for a clone of the
+    /// simulator made before it: a second device that still offers the old passkey. `leave` signs in, then takes the account off the network.
+    ///
+    ///     TEST_RUNNER_FATLINE_LIVE=join|signin|use|refused|leave TEST_RUNNER_FATLINE_INVITE=<code>@demo.example.com TEST_RUNNER_FATLINE_NAME=<username>
+    @MainActor
+    func testSetUpOnALiveNetwork() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let step = environment["FATLINE_LIVE"], let invite = environment["FATLINE_INVITE"], let name = environment["FATLINE_NAME"] else {
+            throw XCTSkip("Set the three TEST_RUNNER_ values above.")
+        }
+        Self.enrollFaceID()
+        let app = XCUIApplication()
+        let profile = ["-FatlineProfile", "live-test"]
+        let home = app.buttons["tab-home"], setUp = app.buttons["set-up"], row = app.buttons["set-up-row"]
+        if step != "use" {
+            app.launchArguments = profile + ["-FatlineForgetNetworks", "YES"]
+            app.launch()
+            if springboard.otherElements["ASAuthorizationControllerContinueButton"].waitForExistence(timeout: 4) { closePasskey() }
+            submit(step == "join" ? invite : String(invite.split(separator: "@").last ?? ""), in: app)
+            if step == "join" { makePasskeyOnTheWeb(as: name, in: app) }
+            confirmPasskey("Use passkey")
+            if step == "refused" {
+                let words = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Use your Fatline passkey' OR label == 'No Fatline passkey on this iPhone.'")).firstMatch
+                XCTAssertTrue(words.waitForExistence(timeout: 20), app.debugDescription)
+                XCTAssertFalse(home.exists)
+                snap("Old passkey refused")
+                return
+            }
+            XCTAssertTrue(home.waitForExistence(timeout: 20), app.debugDescription)
+            if step == "leave" {
+                app.buttons["network-title"].tap()
+                app.buttons["settings"].tap()
+                XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.waitForExistence(timeout: 10), app.debugDescription)
+                let leave = app.buttons["network-leave"]
+                for _ in 0..<4 where !leave.isHittable { app.swipeUp() }
+                leave.tap()
+                let sure = app.buttons["Leave"].firstMatch
+                XCTAssertTrue(sure.waitForExistence(timeout: 5), app.debugDescription)
+                snap("Leaving")
+                sure.tap()
+                XCTAssertTrue(leave.waitForNonExistence(timeout: 20), app.debugDescription)
+                snap("Left")
+                return
+            }
+            // `signin` works before and after the network takes the Fatline one, and after it, asks them to set that up.
+            let asked = setUp.waitForExistence(timeout: 6)
+            if step == "join" { XCTAssertFalse(asked || row.exists, "it doesn't take the Fatline passkey yet") }
+            snap(asked ? "Member, asked" : "Member")
+            return
+        }
+        // Asked afresh, though an earlier run on this simulator was too.
+        app.launchArguments = profile + ["-fatlineSetUpAsked-live-test", "NO"]
+        app.launch()
+        XCTAssertTrue(home.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(setUp.waitForExistence(timeout: 20), app.debugDescription)
+        Thread.sleep(forTimeInterval: 1)
+        snap("Asked")
+        setUp.tap()
+        confirmPasskey("Passkey")
+        XCTAssertTrue(app.staticTexts["You’re set up"].waitForExistence(timeout: 20), app.debugDescription)
+        snap("Set up")
+        XCTAssertFalse(setUp.exists || row.waitForExistence(timeout: 5), app.debugDescription)
+        // A new iPhone: the one passkey finds the network and lets them in.
+        app.terminate()
+        app.launchArguments = profile + ["-FatlineForgetNetworks", "YES"]
+        app.launch()
+        let signIn = app.buttons["welcome-sign-in"]
+        XCTAssertTrue(signIn.waitForExistence(timeout: 8), app.debugDescription)
+        signIn.tap()
+        confirmPasskey("Use the Fatline passkey")
+        let choice = app.buttons["network-choice-\(invite.split(separator: "@").last ?? "")"]
+        if choice.waitForExistence(timeout: 8) {
+            snap("Your networks")
+            choice.tap()
+        }
+        XCTAssertTrue(home.waitForExistence(timeout: 20), app.debugDescription)
+        snap("Signed in again")
+    }
+
     /// A network that requires the Fatline passkey, in three runs, restarting it in between: `join` with
     /// `FATLINE_ACCOUNT` off, `need` with it and `SET_UP_REQUIRED` on, then `old` with `MIN_IPHONE_BUILD=99999`.
     ///
@@ -382,21 +463,34 @@ final class SelfHostedTests: XCTestCase {
 
     @MainActor
     private func finishJoining(as name: String, in app: XCUIApplication) {
-        let username = app.webViews.textFields["Username"]
+        makePasskeyOnTheWeb(as: name, in: app)
+        signInOnTheWeb(app)
+        XCTAssertTrue(app.buttons["tab-home"].waitForExistence(timeout: 20), app.debugDescription)
+    }
+
+    /// The join page, up to its way back to the app.
+    @MainActor
+    private func makePasskeyOnTheWeb(as name: String, in app: XCUIApplication) {
+        // A network that takes the Fatline passkey asks first whether they have one.
+        let username = app.webViews.textFields["Username"], new = webButton("I’m new to Fatline", app)
+        _ = username.waitForExistence(timeout: 10)
+        let fatline = !username.exists && new.exists
+        if fatline {
+            snap("Join page, first")
+            new.tap()
+        }
         XCTAssertTrue(username.waitForExistence(timeout: 20), app.debugDescription)
         type(name, in: username, app)
         snap("Join page")
         // The button, with the keyboard still up: it has to stay clear of it.
-        let create = webButton("Create a passkey", app)
+        let create = webButton(fatline ? "Create passkey" : "Create a passkey", app)
         XCTAssertTrue(wait(for: create, toBeEnabled: 5))
         create.tap()
         confirmPasskey("Create passkey")
-        let back = app.webViews.links["Back to Fatline"]
+        let back = app.webViews.links[fatline ? "Open Fatline" : "Back to Fatline"]
         XCTAssertTrue(back.waitForExistence(timeout: 20), app.debugDescription)
         snap("Joined")
         back.tap()
-        signInOnTheWeb(app)
-        XCTAssertTrue(app.buttons["tab-home"].waitForExistence(timeout: 20), app.debugDescription)
     }
 
     @MainActor

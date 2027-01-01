@@ -8,7 +8,7 @@ import { alice, bob, rejects, useCabin } from "./fixtures.ts";
 
 /** A welcome-back link outside the API: the page it opens, where it sends the code, and the admin pages' button that makes one. */
 
-const fixture = useCabin();
+const fixture = useCabin({ IPHONE_DOWNLOAD_URL: "https://testflight.apple.com/join/example" });
 const { as } = fixture;
 const host = () => fixture.network.host;
 

@@ -31,7 +31,10 @@ export interface Env {
   /** Cloudflare's Images binding, which makes the smaller sizes. Without it, each size is the original. */
   IMAGES?: ImagesBinding;
   LOOP_ENCODER?: MediaBinding;
-  /** Where the page at the network's address sends iPhones for the app. Without it, Fatline's public TestFlight link. */
+  /**
+   * Where this network's members get an iPhone app that opens it, an https address. Its pages offer the app
+   * there. Without it they never mention an app, and a phone is told to use a computer.
+   */
   IPHONE_DOWNLOAD_URL?: string;
   /** Signs image links. Without it, the network makes one and keeps it in its settings. */
   MEDIA_SECRET?: string;
@@ -43,7 +46,7 @@ export interface Env {
   /**
    * The relays this network sends notifications through, separated by commas. A device naming any
    * other is refused, so nobody can point the server at an address of their choosing. Without it,
-   * `https://push.fatline.tech`. `none` sends no notifications.
+   * or with `none`, the network sends no notifications.
    */
   PUSH_RELAYS?: string;
   /** The Lobby's live room (lobby-hub.ts). Without it, apps read the Lobby every few seconds instead. */
@@ -234,3 +237,9 @@ export function formerHosts(env: Env): string[] {
 
 /** Every address a link to one of this network's posts may have: its own, then the ones it had before. */
 export const postLinkHosts = (context: Context): string[] => [context.host, ...context.formerHosts];
+
+/** IPHONE_DOWNLOAD_URL, or null without one or for anything that isn't an https address. */
+export function iphoneApp(env: Env): string | null {
+  const url = env.IPHONE_DOWNLOAD_URL?.trim() ?? "";
+  return /^https:\/\/[^\s"'<>]+$/.test(url) ? url : null;
+}

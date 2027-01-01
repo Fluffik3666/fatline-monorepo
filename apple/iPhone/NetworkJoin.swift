@@ -46,11 +46,17 @@ struct SignInScreen: View {
         case invite(Offer)
         /// Their username is someone else's there.
         case rename(Offer)
+        /// This build doesn't open that network.
+        case notApproved(host: String)
+        /// No list has ever come, so nobody can say whether it does.
+        case unchecked
     }
 
     @Environment(NetworkModel.self) private var networks
     @Environment(\.openURL) private var openURL
     @State private var place = Place.home
+    /// The network being added, for what its page says when it isn't approved: its invite, or its address alone.
+    @State private var adding: (host: String, invite: InviteLink?)?
     /// The networks the Fatline account named, once its passkey was used here.
     @State private var known: [FatlineAccountSession.Network]?
     /// Ones that turned out not to be theirs.
@@ -77,6 +83,8 @@ struct SignInScreen: View {
     @FocusState private var focused: Bool
 
     private var account: FatlineAccount? { FatlineAccount.shared }
+    /// How to start a network, from `FATLINE_GUIDE_URL`. A build with none doesn't offer it.
+    private static let guide = ApprovedNetworks.address(Bundle.main.object(forInfoDictionaryKey: "FatlineGuideURL") as? String)
     private var trimmed: String { address.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private var choices: [NetworkChoice] {
@@ -94,6 +102,10 @@ struct SignInScreen: View {
                 case .network(let choice): networkPage(choice)
                 case .invite(let offer): invitePage(offer)
                 case .rename(let offer): renamePage(offer)
+                case .notApproved(let host):
+                    AddedNetworkNotApproved(host: host, link: link(to: host), later: leave)
+                case .unchecked:
+                    AddedNetworkUnchecked(working: working, again: tryAgain, later: leave)
                 }
             }
             .disabled(working)
@@ -145,9 +157,38 @@ struct SignInScreen: View {
     private var back: (() -> Void)? {
         switch place {
         case .home: close
-        case .none, .address, .network, .invite:
-            if linked, let close { close } else { { go(.home) } }
+        case .none, .address, .network, .invite: leave
+        // Not now does it.
+        case .notApproved, .unchecked: nil
         case .rename(let offer): { go(.invite(offer)) }
+        }
+    }
+
+    private func leave() {
+        adding = nil
+        if linked, let close { close() } else { go(.home) }
+    }
+
+    private func link(to host: String) -> URL {
+        let origin = NetworkMessages.origin(host)
+        guard let invite = adding?.invite, invite.host == host else { return origin }
+        return origin.appending(path: "i/\(invite.code)")
+    }
+
+    private func tryAgain() {
+        guard let adding else { return leave() }
+        if let invite = adding.invite { take(invite) } else { run { try await performSignIn(host: adding.host) } }
+    }
+
+    /// The network being added passed the check, so a page saying it didn't goes. What follows can still be
+    /// closed or refused, which needs a page that says so.
+    private func passed() {
+        guard let adding else { return }
+        switch place {
+        case .notApproved, .unchecked:
+            let choice = NetworkChoice(host: adding.host, name: nil)
+            go(adding.invite.map { .invite(Offer(invite: $0, title: choice.title, look: nil, name: nil)) } ?? .network(choice))
+        default: break
         }
     }
 
@@ -357,8 +398,8 @@ struct SignInScreen: View {
             .disabled(working || trimmed.isEmpty)
             .accessibilityIdentifier("sign-in-passkey")
             olderPasskey
-            if close == nil {
-                Button { openURL(URL(string: "https://github.com/danromero/fatline-monorepo/blob/main/network/SETUP.md")!) } label: {
+            if close == nil, let guide = Self.guide {
+                Button { openURL(guide) } label: {
                     Text("\(Text("Starting a network?").foregroundStyle(FatlineStyle.secondary)) \(Text("How it works").font(FatlineStyle.metaStrong).foregroundStyle(FatlineStyle.ink))")
                         .font(FatlineStyle.meta)
                         .frame(maxWidth: .infinity, minHeight: FatlineStyle.buttonHitHeight)
@@ -506,6 +547,9 @@ struct SignInScreen: View {
                 finish(already)
                 return
             }
+            adding = (invite.host, invite)
+            try await networks.checkApproval(adding: invite.host)
+            passed()
             if let account, account.serves(invite.host), await networks.passkeyFlags(invite.host)?.fatlineAccount == true {
                 // A dead invite says so before Face ID.
                 let look = try await networks.look(invite.host, invite: invite.code)
@@ -523,7 +567,7 @@ struct SignInScreen: View {
                     // Someone new makes theirs on the web page.
                 } catch {
                     // They closed it, or it didn't work. The invite stays, to try again or join on the web.
-                    if case .invite(let offer) = place, offer.invite == invite { throw error }
+                    if case .invite(let offer) = place, offer.invite == invite, offer.look != nil || look == nil { throw error }
                     go(.invite(Offer(invite: invite, title: title, look: look, name: nil)))
                     throw error
                 }
@@ -533,6 +577,7 @@ struct SignInScreen: View {
     }
 
     private func joinOnTheWeb(_ invite: InviteLink) async throws {
+        try await networks.checkApproval(adding: invite.host)
         let host = try await PasskeySheet.webJoin(host: invite.host, code: invite.code)
         go(.network(NetworkChoice(host: host, name: nil)))
         try await performSignIn(host: host)
@@ -623,6 +668,14 @@ struct SignInScreen: View {
                 working = false
             } catch PasskeySheet.Problem.cancelled {
                 working = false
+            } catch NetworkApprovalProblem.notApproved(let host) {
+                working = false
+                Platform.haptic(.problem)
+                go(.notApproved(host: host))
+            } catch NetworkApprovalProblem.unchecked {
+                working = false
+                Platform.haptic(.problem)
+                go(.unchecked)
             } catch {
                 working = false
                 Platform.haptic(.problem)
@@ -637,6 +690,9 @@ struct SignInScreen: View {
             finish(already)
             return
         }
+        if adding?.host != host { adding = (host, nil) }
+        try await networks.checkApproval(adding: host)
+        passed()
         await opened(try await signedIn(host: host))
     }
 

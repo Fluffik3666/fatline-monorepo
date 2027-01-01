@@ -6,7 +6,7 @@ import { settings } from "./store.ts";
 /** The 426 a build without `pq` gets where it's required, naming the network, which takes a read. */
 export async function updateRequired(context: Context): Promise<HttpError> {
   const { name } = await settings(context);
-  return new HttpError(426, `Update Fatline to keep using ${name}. Get it at fatline.tech.`);
+  return new HttpError(426, `Update Fatline to keep using ${name}.`);
 }
 
 /**

@@ -95,7 +95,7 @@ describe("joining", () => {
     const { joinPass } = taken.body;
     assert.equal((await open(code, "grace", device, { joinPass })).body.code, "username-taken");
     assert.equal((await open(code, "grace-h", Ed25519Key.random(), { joinPass })).body.code, "join-pass-expired", "it's for that device only");
-    assert.equal((await open(code, "grace-h", device, { joinPass: `${joinPass.slice(0, -2)}AA` })).status, 401);
+    assert.equal((await open(code, "grace-h", device, { joinPass: joinPass.slice(0, -2) + (joinPass.endsWith("AA") ? "BB" : "AA") })).status, 401);
     const joined = await open(code, "grace-h", device, { joinPass });
     assert.equal(joined.status, 201);
     assert.deepEqual(await open(code, "grace-h", device, { joinPass }), { status: 200, body: joined.body }, "asked again, the same answer");

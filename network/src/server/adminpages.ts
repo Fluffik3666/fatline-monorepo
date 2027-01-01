@@ -2,7 +2,7 @@ import { agentPrompt } from "../protocol/agentfeedback.ts";
 import { networkOrigin } from "../protocol/approvals.ts";
 import { joinMentions } from "../protocol/text.ts";
 import * as admin from "./admin.ts";
-import { fatlineAccountOn, roleOf } from "./env.ts";
+import { fatlineAccountOn, iphoneApp, roleOf } from "./env.ts";
 import { makeLink } from "./welcomeback.ts";
 import type { Context, Viewer } from "./env.ts";
 import { base64url, decodePart, escape, hashOfScript, HttpError, json, problemMessage, readBytes, sha256Hex } from "./http.ts";
@@ -13,7 +13,7 @@ import { KEEPS, settings, usernames } from "./store.ts";
 /**
  * The admin pages at /admin, in two tabs: Members, with invite links and any reports waiting, and Settings.
  * Feedback and errors from the apps aren't listed: they're rows in the database, for an agent to read with the
- * prompt Settings copies (docs/NETWORK.md, Feedback). Fatline's Manage Network asks for a one-time link, which
+ * prompt Settings copies (docs/NETWORK.md, Feedback). Fatline's Manage Network, or `npm run admin`, makes a one-time link, which
  * signs the browser in with a cookie only HTTPS can read. Every form carries a token tied to that sign-in, and
  * the cookie isn't sent from other sites.
  */
@@ -247,7 +247,8 @@ function cookieToken(request: Request) {
 }
 
 async function signedOutPage(context: Context, message: string, status = 401) {
-  const body = `<section><p>${escape(message)}</p><p class="meta">Open Manage Network in Fatline to sign in here.</p></section>`;
+  const body = `<section><p>${escape(message)}</p><p class="meta">${iphoneApp(context.env)
+    ? "Open Manage Network in Fatline to sign in here." : "To sign in here, run <code>npm run admin</code> where you deployed this network."}</p></section>`;
   return htmlResponse(await layout(context, null, "", { title: "Admin", here: "", body }), status);
 }
 
@@ -327,10 +328,10 @@ const REMOVE_WORDS = "Deletes their posts, replies and likes, and blocks them. T
 // MARK: Members
 
 /** The page that shows a welcome-back link, once. The admin's own leaves their devices signed in unless they ask. */
-function linkPage(viewer: Viewer, csrf: string, fid: number, made: { link: string; username: string | null }, signedOut: boolean): Page {
+function linkPage(context: Context, viewer: Viewer, csrf: string, fid: number, made: { link: string; username: string | null }, signedOut: boolean): Page {
   const name = nameOf(fid, made.username);
   const mine = fid === viewer.fid;
-  const opens = "It opens on an iPhone with Fatline, or in a browser.";
+  const opens = iphoneApp(context.env) ? "It opens on an iPhone with Fatline, or in a browser." : "It opens in a computer’s browser.";
   const words = mine
     ? `Open it on the device you want to sign in. Whoever opens it first is signed in as you. ${opens}`
     : `Send it only to ${name}. Whoever opens it first is signed in as them. ${opens}`;
@@ -587,7 +588,7 @@ async function notFoundPage(context: Context, viewer: Viewer, csrf: string) {
   return signedInResponse(await layout(context, viewer, csrf, { title: "Not found", here: "", body: "<section>Not found.</section>" }), 404);
 }
 
-/** Everything under /admin. The only way in is the app's one-time link (POST /api/v1/admin-link, then /admin/login). */
+/** Everything under /admin. The only way in is a one-time link, which the app asks for (POST /api/v1/admin-link) or `npm run admin` writes, then /admin/login. */
 export async function adminPages(context: Context, request: Request, path: string): Promise<Response> {
   if (path === "/admin/login" && request.method === "GET") return login(context, request);
   const signedIn = await session(context, request);
@@ -622,7 +623,7 @@ export async function adminPages(context: Context, request: Request, path: strin
       try {
         const signOut = form.get("signOut") === "1";
         const made = await makeLink(context, viewer, Number(linking[1]), signOut);
-        return signedInResponse(await layout(context, viewer, csrf, linkPage(viewer, csrf, Number(linking[1]), made, signOut)));
+        return signedInResponse(await layout(context, viewer, csrf, linkPage(context, viewer, csrf, Number(linking[1]), made, signOut)));
       } catch (error) {
         if (!(error instanceof HttpError)) throw error;
         return redirect(`/admin/members?error=${problemMessage(error.code) ? error.code : "failed"}`);

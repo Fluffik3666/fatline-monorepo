@@ -296,7 +296,7 @@ button.end-act, .confirm button { height: 44px; }
 .btn.quiet { background: var(--quiet); color: var(--ink); }
 
 /* Onboarding (joining, the done page, a new passkey, a dead invite, /app-signin): FatlineStyle tokens, phone-sized (32px margin, 96px top) and centered 400px column on desktop. */
-.ob { min-height: 100vh; min-height: 100svh; padding: 96px 32px 32px; background: var(--paper); color: var(--ink); display: flex; flex-direction: column; align-items: center; }
+.ob { min-height: 100vh; min-height: 100dvh; padding: 96px 32px 32px; background: var(--paper); color: var(--ink); display: flex; flex-direction: column; align-items: center; }
 .ob-col { width: 100%; max-width: 400px; display: flex; flex-direction: column; align-items: center; text-align: center; overflow-wrap: anywhere; }
 /* The join form starts higher on a phone, so its button stays above the keyboard. */
 @media (max-width: 639px) { .ob:has(.ob-form) { padding-top: 24px; } }
@@ -465,7 +465,7 @@ button.poll-total:hover { text-decoration: underline; text-decoration-color: var
    controls, 16 or 24 inside a group and --part between groups, measured from the letters (text-box). */
 .ob.join { --part: 48px; padding: 0 32px; }
 .join-top h1, .join-top p { text-box: trim-both cap alphabetic; }
-.join-page { width: 100%; max-width: 400px; min-height: 100vh; min-height: 100svh; padding: 16px 0 15px; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.join-page { width: 100%; max-width: 400px; min-height: 100vh; min-height: 100dvh; padding: 16px 0 15px; display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .join-top { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; }
 .join-top .mark { width: 112px; height: 112px; margin: 0; border-radius: 34px; font-size: 56px; line-height: 112px; }
 .join-top h1 { margin: 24px 0 0; font-size: 40px; line-height: 48px; font-weight: 600; letter-spacing: -0.8px; }
@@ -476,7 +476,7 @@ button.poll-total:hover { text-decoration: underline; text-decoration-color: var
 .join-top.done > .ob-det { margin-top: 16px; font-size: 16px; line-height: 20px; }
 /* JoinStep. The icon and title hang from one line and the main button stands on another, on every page of it,
    so nothing moves between them. Under the main button there's always room for one more. */
-.join-step { --h: 100svh; position: relative; width: 100%; max-width: 400px; min-height: 100vh; min-height: var(--h); padding: max(16px, calc((var(--h) - 441px) / 2)) 0 24px; display: flex; flex-direction: column; overflow-wrap: anywhere; font-size: 16px; line-height: 24px; }
+.join-step { --h: 100dvh; position: relative; width: 100%; max-width: 400px; min-height: 100vh; min-height: var(--h); padding: max(16px, calc((var(--h) - 441px) / 2)) 0 24px; display: flex; flex-direction: column; overflow-wrap: anywhere; font-size: 16px; line-height: 24px; }
 .join-step .join-back { position: absolute; top: 16px; left: 0; }
 .join-step > header { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .join-step > header .mark { width: 96px; height: 96px; margin: 0; border-radius: 29px; }
@@ -492,7 +492,8 @@ button.poll-total:hover { text-decoration: underline; text-decoration-color: var
 .join-say.ob-err, .join-line .ob-err { color: var(--danger); }
 .join-step > footer { width: 100%; min-height: 100px; display: flex; flex-direction: column; gap: 12px; }
 .join-step > footer button:not(.ob-btn) { min-height: 44px; padding: 0; border: 0; background: none; font: 400 16px/24px Inter, -apple-system, system-ui, sans-serif; color: var(--ink); cursor: pointer; }
-.join-step.typing { padding: 16px 0; }
+.ob.join:has(.typing) { justify-content: flex-start; }
+.join-step.typing { padding: 16px 0; transform: translateY(var(--top, 0px)); }
 .join-step.typing .join-about { visibility: hidden; height: 0; padding: 0; }
 .join-step.typing > footer { min-height: 0; }
 .join-step.tight > header .mark { display: none; }

@@ -38,6 +38,7 @@
     "test/schema.test.ts",
     "test/meter.test.ts",
     "test/poll-reads.test.ts",
-    "test/card.test.ts"
+    "test/card.test.ts",
+    "test/relays.test.ts"
   ]
 }

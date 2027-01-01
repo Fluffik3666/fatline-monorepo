@@ -1,4 +1,5 @@
 import type { Environment } from "./apns";
+import { SENDER_DAYS } from "./approved";
 import { NOTES_PER_HOUR, REGISTRATIONS_PER_DAY, UNUSED_DAYS, type Note, type Registration } from "./wire";
 
 /**
@@ -123,12 +124,13 @@ export async function claim(db: D1Database, notes: Note[], nowS: number): Promis
   });
 }
 
-/** The daily cleanup: handles nothing sent to or refreshed in 60 days, and past days' registration counts. */
+/** The daily cleanup: handles nothing sent to or refreshed in 60 days, past days' registration counts, and senders' counts after 30 days. */
 export async function cleanup(db: D1Database, nowS: number) {
   const [handles] = await db.batch([
     db.prepare("DELETE FROM handles WHERE used < ?").bind(nowS - UNUSED_DAYS * 86_400),
     // Days before today, which no count reads again.
     db.prepare("DELETE FROM registrations WHERE day < ?").bind(Math.floor(nowS / 86_400)),
+    db.prepare("DELETE FROM senders WHERE day < ?").bind(Math.floor(nowS / 86_400) - SENDER_DAYS),
   ]);
   return handles!.meta.changes ?? 0;
 }

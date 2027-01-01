@@ -7,7 +7,7 @@ import XCTest
 /// it sits above. The red count takes the glyph's place without changing the row's height.
 @MainActor
 final class BuildsBehindRowTests: XCTestCase {
-    private let link = URL(string: "https://testflight.apple.com/join/SnTSSbrE")!
+    private let link = URL(string: "https://testflight.apple.com/join/example")!
 
     private func behind(_ count: Int) -> BuildsBehind {
         BuildsBehind(newest: BuildFeed(build: 66, link: link), current: 66 - count, since: .now.addingTimeInterval(-2 * 86_400))

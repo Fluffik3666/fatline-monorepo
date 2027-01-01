@@ -1,3 +1,4 @@
+import { iphoneApp } from "./iphone.ts";
 import type { AccountOptions, PasskeyMakeOptions, PasskeyUseOptions } from "../../../src/protocol/api.ts";
 import { ApiError, Offline } from "./api.ts";
 import { SCAN_ONLY_LINE } from "./names.ts";
@@ -142,7 +143,7 @@ export async function signalUnknown(rpId: string, credentialId: string): Promise
  */
 export function passkeyWords(error: unknown, during: "make" | "use"): string {
   if (error instanceof PasskeyTrouble) {
-    if (error.kind === "unsupported") return during === "use" ? "This browser can't use passkeys. Scan the code with Fatline on your iPhone instead." : "This browser can't save passkeys.";
+    if (error.kind === "unsupported") return during === "use" ? `This browser can't use passkeys. ${iphoneApp ? "Scan the code with Fatline on your iPhone instead." : "Try another one."}` : "This browser can't save passkeys.";
     if (error.kind === "cancelled") return during === "use" ? "No passkey was used. Try again when you're ready." : "No passkey was saved.";
     if (error.kind === "exists") return "This browser already has a passkey for your account.";
     return "Something went wrong with the passkey. Try again.";

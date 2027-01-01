@@ -23,6 +23,10 @@
     <string>$(FATLINE_ASSOCIATED_DOMAIN)</string>
     <key>FatlineAccountDomain</key>
     <string>$(FATLINE_ACCOUNT_DOMAIN)</string>
+    <key>FatlineApprovedNetworks</key>
+    <string>$(FATLINE_APPROVED_NETWORKS)</string>
+    <key>FatlineGuideURL</key>
+    <string>$(FATLINE_GUIDE_URL)</string>
     <key>FatlineShareGroup</key>
     <string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER).share</string>
     <key>FatlineAppGroup</key>

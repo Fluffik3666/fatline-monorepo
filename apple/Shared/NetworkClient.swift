@@ -684,6 +684,8 @@ struct NetworkClient: Sendable {
     /// Reads kept with their ETag, so asking again sends `If-None-Match` and an unchanged page comes
     /// back as a `304` with nothing in it.
     var answers: NetworkAnswers = .shared
+    /// The last word on whether this build may talk to the network. Whoever adds one asks sooner.
+    var approvals: ApprovedNetworks = .shared
 
     private var base: URL { NetworkMessages.origin(membership.host).appending(path: "api/v1") }
 
@@ -1037,6 +1039,7 @@ struct NetworkClient: Sendable {
     /// that says "new" whenever the room or feed changes, and "pong" to a "ping". Only where the network says
     /// `"lobbyLive": true`. Not started: the caller resumes it, and cancels it when the screen or app closes.
     func lobbyLive(scope: String? = nil) throws -> URLSessionWebSocketTask {
+        try approvals.refuse(membership.host)
         guard let token = membership.token else { throw NetworkError.notSignedIn }
         var address = URLComponents(url: base.appending(path: "lobby/live"), resolvingAgainstBaseURL: false)!
         if let scope { address.queryItems = [URLQueryItem(name: "scope", value: scope)] }
@@ -1383,6 +1386,7 @@ struct NetworkClient: Sendable {
 
     func send(_ method: String, _ path: String, query: [URLQueryItem] = [], json: [String: Any]? = nil, bytes: Data? = nil,
                       contentType: String? = nil, headers: [String: String] = [:], token: String?) async throws -> (Data, HTTPURLResponse) {
+        try approvals.refuse(membership.host)
         let url = base.appending(path: path)
         var request = URLRequest(url: query.isEmpty ? url : url.appending(queryItems: query), cachePolicy: .reloadIgnoringLocalCacheData,
                                  timeoutInterval: bytes.map { $0.count > HTTP.largeBody ? 120 : 30 } ?? 30)

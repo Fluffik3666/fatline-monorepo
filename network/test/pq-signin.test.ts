@@ -31,7 +31,7 @@ function makePqPart(host: string, ed: Ed25519Key, pq: PQKey, issued: number) {
 }
 
 describe("post-quantum sign-in (PQ_REQUIRED off)", () => {
-  const fixture = useNetwork();
+  const fixture = useNetwork({ PUSH_RELAYS: "https://push.fatline.tech" });
   let admin: NetworkClient;
 
   before(async () => {

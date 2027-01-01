@@ -1,6 +1,6 @@
 # Fatline push relay
 
-The Cloudflare Worker that passes networks' sealed notes to Apple. Fatline's own runs at `https://push.fatline.tech`, for the app on TestFlight; to build the app under your own bundle ID, run your own (below).
+The Cloudflare Worker that passes networks' sealed notes to Apple. Fatline's own runs at `https://push.fatline.tech`, for the app on TestFlight and the networks it opens. To build the app under your own bundle ID, run your own (below).
 
 Apple only takes pushes signed with the app's own key, and every network is a separate deploy, often someone else's. So one Worker holds the key, and networks send it sealed notes for random handles. The wire format is in `docs/NETWORK.md`, under Notifications.
 
@@ -10,7 +10,7 @@ Apple only takes pushes signed with the app's own key, and every network is a se
 | --- | --- |
 | A random handle per network, the device token, the sending domain (Cloudflare's `CF-Worker` header), the time, the note's size | Names, words, which post, the key that opens the note |
 
-It keeps one row per handle (`migrations/`): the handle, the SHA-256 of its secret, the device token, the app and Apple environment, the last use, and this hour's count for the hourly limit. And one row per address a day for the daily cap on new handles, keyed by a hash of the day and address, deleted the next day. No log of notes. Logs say only Apple's reason for a failure, never a handle, token, or note.
+It keeps one row per handle (`migrations/`): the handle, the SHA-256 of its secret, the device token, the app and Apple environment, the last use, and this hour's count for the hourly limit. And one row per address a day for the daily cap on new handles, keyed by a hash of the day and address, deleted the next day. While it watches or limits who sends, it also keeps one row a day for each sending domain, for 30 days: its calls, its notes and whether it was approved. No log of notes. Logs say only Apple's reason for a failure, never a handle, token, or note.
 
 ## Routes
 
@@ -21,7 +21,8 @@ All bodies are JSON with `Content-Type: application/json`, or `415`. Errors are 
 | `POST /handles` | `{ "token", "env": "sandbox" or "production", "app" }` | `201 { "handle", "secret" }`. `400` for an app not in `APPS`, a bad token, or a bad env |
 | `PUT /handles/{handle}` | `{ "token" }`, with `Authorization: Bearer <secret>` | `204`. `401` for a missing or wrong secret, `404` if the handle is gone |
 | `DELETE /handles/{handle}` | With the secret | `204`, also if it was already gone. `401` for a wrong secret |
-| `POST /send` | `{ "notes": [{ "handle", "sealed", "collapse"? }] }`, at most 40 | `200 { "gone": [handle], "failed": [{ "handle", "reason" }] }`. `400` for more than 40 or any bad note, and then nothing is sent |
+| `POST /send` | `{ "notes": [{ "handle", "sealed", "collapse"? }] }`, at most 40 | `200 { "gone": [handle], "failed": [{ "handle", "reason" }] }`. `400` for more than 40 or any bad note, and `403` from a network that isn't approved, and then nothing is sent |
+| `GET /networks` | Nothing | `200 { "networks": [hash] }`: the SHA-256 of each approved network's address, which the app reads ([Approved networks](#approved-networks)) |
 | `POST /quiet` | The same as `/send` | The same as `/send`. Each note goes as Apple's background push, which shows nothing |
 
 - **The phone** calls the handle routes. `token` is the device token in hex, 32 to 100 bytes, any case. `app` is a bundle ID from `APPS` in `wrangler.jsonc`. A handle is 22 base64url characters (16 random bytes), a secret 43 (32 bytes). The app should `PUT` its token at every launch: that counts as use, so a quiet network's handle doesn't age out, and a `404` tells it to make a new handle and give it to the network.
@@ -57,6 +58,23 @@ The relay passes it to Apple untouched as `apns-collapse-id`, so a later note wi
 - **HTTPS only.** Plain `http:` gets `403`, except on this computer for `wrangler dev`.
 
 The per-minute limits are Cloudflare rate limiters, which count per Cloudflare location.
+
+## Approved networks
+
+A relay can send for some networks only. Fatline's does, for the networks its app opens. Two settings in `wrangler.jsonc`:
+
+- **`APPROVED_NETWORKS`:** addresses separated by commas, such as `*.example.com,book.example.org`. `*.` takes everything under a domain.
+- **`APPROVAL`:** `off`, or unset, lets anyone send. `watch` does too, and counts each sending domain in the `senders` table. `on` answers `403` to any other sender and passes nothing on. Its devices' handles stay, so a network approved later goes on where it was.
+
+A sender is known by `CF-Worker`, the domain that owns the calling Worker ([Limits to know](#limits-to-know)), so an approved `book.example.org` lets in Workers on `example.org`. A network on `workers.dev` has no domain of its own and can't be approved.
+
+`GET /networks` gives the app the same list, each address as its SHA-256, without the `*.` ones. The app downloads all of it, so the relay never learns which networks a phone asked about. The hashes keep addresses from being read off the list, but anyone can test a guess.
+
+What each domain sent this week:
+
+```bash
+npx wrangler d1 execute fatline-push --remote -c wrangler.jsonc --command "SELECT sender, approved, SUM(calls) AS calls, SUM(notes) AS notes FROM senders WHERE day > unixepoch() / 86400 - 7 GROUP BY sender, approved ORDER BY notes DESC"
+```
 
 ## Secrets
 
@@ -95,7 +113,7 @@ For an app you build under your own bundle ID (`apple/README.md`): Apple sends o
 5. **Deploy:** `npx wrangler deploy -c wrangler.jsonc --secrets-file .dev.vars`, and note the version ID. `npx wrangler rollback <earlier version ID> -c wrangler.jsonc` undoes a later one.
 6. **Check:** `curl -s https://push.example.com/send -H 'content-type: application/json' -d '{"notes":[]}'` answers `{"gone":[],"failed":[]}`.
 7. **The app:** set `FATLINE_PUSH_RELAY = https:/$()/push.example.com` in `apple/Signing.local.xcconfig` (the `$()` keeps `//` from starting a comment) and build it. Without the setting, the app has no notifications.
-8. **Each network** your app's members use must list your relay in `PUSH_RELAYS` (`network/SETUP.md`), comma-separated, such as `https://push.fatline.tech,https://push.example.com` to keep Fatline's for the TestFlight app too. A network refuses a relay it doesn't list (`unknown-relay`), and without the setting lists only `https://push.fatline.tech`.
+8. **Each network** your app's members use must list your relay in `PUSH_RELAYS` (`network/SETUP.md`), such as `https://push.example.com`. A network refuses a relay it doesn't list (`unknown-relay`), and without the setting it lists none and sends nothing.
 
 Keep your `wrangler.jsonc` edits in your own copy: Fatline's relay deploys from a private copy of this file, not this one.
 

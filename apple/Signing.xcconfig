@@ -20,8 +20,14 @@ FATLINE_ASSOCIATED_DOMAIN = *.example.com
 FATLINE_LINK_SCHEME = fatline
 FATLINE_LINK_DOMAIN = $(FATLINE_ASSOCIATED_DOMAIN)
 // The domain of the one passkey that signs in to every network under it, checked by an account service at
-// account.<domain>. That service isn't in this repo, so leave the placeholder, which turns it off: each
-// network then uses its own passkeys.
+// account.<domain> (account/ in this repo). The placeholder turns it off: each network then uses its own
+// passkeys.
 FATLINE_ACCOUNT_DOMAIN = example.com
+// A list of the networks this build opens, for a build you hand to others: an https address that answers
+// { "networks": [the SHA-256 of each network's address] }. Networks under FATLINE_ACCOUNT_DOMAIN open without
+// being on it. Empty means every network opens.
+FATLINE_APPROVED_NETWORKS =
+// The guide behind How it works, for someone starting a network. Empty means no link.
+FATLINE_GUIDE_URL = https:/$()/github.com/danromero/fatline-monorepo/blob/main/network/SETUP.md
 
 #include? "Signing.local.xcconfig"

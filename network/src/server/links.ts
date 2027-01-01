@@ -60,11 +60,14 @@ export function browserPage(host: string, key: string, query: URLSearchParams) {
   return appPage(`fatline://open?network=${encodeURIComponent(host)}&amp;web=${key}${extra}`, "Sign this browser in with Fatline on your iPhone.");
 }
 
+/** What a phone gets where the network offers no iPhone app: one line, since the web app is for computers. */
+export const computerPage = (line: string) => appPage(null, line, "");
+
 /**
  * A page with one line and one button, which opens a `fatline://` link, and maybe a quieter second link
  * under it (`more`). All are the server's own words.
  */
-async function appPage(link: string, line: string, script = OPEN_SCRIPT, more = "") {
+async function appPage(link: string | null, line: string, script = OPEN_SCRIPT, more = "") {
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Fatline</title>
@@ -78,14 +81,14 @@ a { display: inline-block; margin-top: 16px; padding: 0 24px; line-height: 44px;
   text-decoration: none; font-weight: 600; }
 a.quiet { display: block; width: fit-content; margin: 8px auto 0; background: none; color: var(--ink); }
 </style></head>
-<body><main><p id="line">${line}</p><a id="open" href="${link}">Open in Fatline</a>${more}</main>
-<script>${script}</script>
+<body><main><p id="line">${line}</p>${link === null ? "" : `<a id="open" href="${link}">Open in Fatline</a>`}${more}</main>
+${script ? `<script>${script}</script>` : ""}
 </body></html>`;
   return new Response(html, {
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store",
-      "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-${await hashOfScript(script)}'; frame-ancestors 'none'`,
+      "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; ${script ? `script-src 'sha256-${await hashOfScript(script)}'; ` : ""}frame-ancestors 'none'`,
       // A welcome-back code is in this page's address: it's sent on to nobody.
       "referrer-policy": "no-referrer",
       "x-content-type-options": "nosniff",

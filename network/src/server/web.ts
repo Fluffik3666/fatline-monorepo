@@ -1,7 +1,8 @@
+import { iphoneApp } from "./env.ts";
 import type { Context, Env } from "./env.ts";
-import { hashOfScript } from "./http.ts";
-import { previewTags, PUBLIC_IPHONE_DOWNLOAD } from "./invite.ts";
-import { OPEN_SCRIPT } from "./links.ts";
+import { escape, hashOfScript } from "./http.ts";
+import { previewTags } from "./invite.ts";
+import { computerPage, OPEN_SCRIPT } from "./links.ts";
 
 /**
  * The web app (docs/NETWORK.md, Browsers): a network serves it from its own address, so the
@@ -36,11 +37,13 @@ async function asset(env: Env, request: Request, path: string, headers: Record<s
 /**
  * One of the app's pages. Every one is the same document, which reads the address itself. Null on a
  * phone, unless `phones`: a welcome-back link, which a phone without
- * Fatline may go on with here (links.ts, backPage).
+ * Fatline may go on with here (links.ts, backPage). Its `<head>` says where the network's iPhone app is,
+ * if it has one to offer, so the app knows as it draws (web/src/lib/iphone.ts).
  */
-export function webPage(context: Context, request: Request, phones = false): Promise<Response | null> | null {
+export async function webPage(context: Context, request: Request, phones = false): Promise<Response | null> {
   if (!phones && onPhone(request)) return null;
-  return asset(context.env, request, "/index.html", {
+  const app = iphoneApp(context.env);
+  const page = await asset(context.env, request, "/index.html", {
     "content-type": "text/html; charset=utf-8",
     "content-security-policy": WEB_CSP,
     // Always asked for again, so a new build shows on the next visit; the service worker shows the kept one meanwhile.
@@ -48,6 +51,21 @@ export function webPage(context: Context, request: Request, phones = false): Pro
     "referrer-policy": "no-referrer",
     "cross-origin-opener-policy": "same-origin",
   });
+  return page && app ? withHead(page, `<meta name="iphone-app" content="${escape(app)}">`) : page;
+}
+
+/** The page with `tags` at the end of its `<head>`. */
+async function withHead(page: Response, tags: string): Promise<Response> {
+  return changed(page, (await page.text()).replace("</head>", () => `${tags}</head>`));
+}
+
+/** One of the app's files, saying `body` instead. */
+function changed(file: Response, body: string): Response {
+  const headers = new Headers(file.headers);
+  // They described the file as it was kept.
+  headers.delete("content-length");
+  headers.delete("etag");
+  return new Response(body, { status: file.status, headers });
 }
 
 /**
@@ -57,13 +75,7 @@ export function webPage(context: Context, request: Request, phones = false): Pro
  */
 export async function webInvitePage(context: Context, request: Request, code: string): Promise<Response | null> {
   const [page, tags] = await Promise.all([webPage(context, request, true), request.method === "HEAD" ? "" : previewTags(context, code)]);
-  if (!page || !tags) return page;
-  const html = (await page.text()).replace("</head>", () => `${tags}</head>`);
-  const headers = new Headers(page.headers);
-  // They described the file as it was kept.
-  headers.delete("content-length");
-  headers.delete("etag");
-  return new Response(html, { status: page.status, headers });
+  return page && tags ? withHead(page, tags) : page;
 }
 
 /** The app's own files, named by their contents, so they never change. */
@@ -71,20 +83,26 @@ export function webFile(context: Context, request: Request, path: string): Promi
   return asset(context.env, request, path, { "cache-control": "public, max-age=31536000, immutable" });
 }
 
-/** The service worker, at the root so it can answer for the app's pages. Asked for again each time, as browsers do anyway. */
-export function webWorker(context: Context, request: Request): Promise<Response | null> | null {
-  return asset(context.env, request, "/sw.js", { "cache-control": "no-cache", "content-security-policy": "default-src 'none'; connect-src 'self'" });
+/**
+ * The service worker, at the root so it can answer for the app's pages. Asked for again each time, as
+ * browsers do anyway. It ends with the iPhone app's address, so a browser that keeps the page gets it
+ * again when that changes: it's in the page's `<head>` (webPage).
+ */
+export async function webWorker(context: Context, request: Request): Promise<Response | null> {
+  const app = iphoneApp(context.env);
+  const worker = await asset(context.env, request, "/sw.js", { "cache-control": "no-cache", "content-security-policy": "default-src 'none'; connect-src 'self'" });
+  return worker && app ? changed(worker, `${await worker.text()}\n// iphone-app: ${app}\n`) : worker;
 }
 
 /**
  * What a phone gets at the app's address: the network is in Fatline for iPhone, and on the web from a
- * computer. Null on a computer. Reads nothing.
+ * computer. Without an app to offer (IPHONE_DOWNLOAD_URL), it only says to use a computer. Null on a computer. Reads nothing.
  */
 export async function phonePage(context: Context, request: Request): Promise<Response | null> {
   if (!onPhone(request)) return null;
   const open = `fatline://open?network=${encodeURIComponent(context.host)}`;
-  const download = context.env.IPHONE_DOWNLOAD_URL?.trim() || PUBLIC_IPHONE_DOWNLOAD;
-  const get = /^https:\/\/[^\s"<>]+$/.test(download) ? download : PUBLIC_IPHONE_DOWNLOAD;
+  const get = iphoneApp(context.env);
+  if (!get) return computerPage("This private network is for computers. Open this address in a computer's browser.");
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Fatline</title>

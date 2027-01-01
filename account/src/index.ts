@@ -54,11 +54,32 @@ async function run<Result>(ctx: { props: { host?: string } }, work: (host: strin
   }
 }
 
+/** How long an account made in the app waits for its first use on a network. */
+const UNUSED_LIFE = 30 * 86_400;
 /**
- * Takes out what has expired, and nothing else: never an account, a passkey or a membership. Spent
- * challenges stay an hour longer, so a request that was already under way can't spend one again.
+ * Accounts no network can know: made in the app, never used on one, and with no pass or session under way.
+ * One a network might know is never here, since deleting it would make its member a stranger there.
+ */
+const UNUSED = `SELECT id FROM accounts WHERE kept = 0 AND created < ?1
+  AND NOT EXISTS (SELECT 1 FROM memberships WHERE account = accounts.id)
+  AND NOT EXISTS (SELECT 1 FROM grants WHERE account = accounts.id)
+  AND NOT EXISTS (SELECT 1 FROM passes WHERE account = accounts.id)
+  AND NOT EXISTS (SELECT 1 FROM sessions WHERE account = accounts.id)`;
+
+/**
+ * Takes out what has expired: never a passkey, a membership or an account anyone has used on a network. Spent
+ * challenges stay an hour longer, so a request that was already under way can't spend one again. With
+ * CLEAR_UNUSED on, accounts nobody ever used go too, first, while an expired pass still holds one back.
  */
 export async function cleanup(env: Env, now: number) {
+  if (env.CLEAR_UNUSED === "on") {
+    const [, accounts] = await env.DB.batch([
+      env.DB.prepare(`DELETE FROM credentials WHERE account IN (${UNUSED})`).bind(now - UNUSED_LIFE),
+      env.DB.prepare(`DELETE FROM accounts WHERE id IN (${UNUSED})`).bind(now - UNUSED_LIFE),
+    ]);
+    if (accounts!.meta.changes) console.log("unused_accounts_deleted", accounts!.meta.changes);
+  }
+  await env.DB.prepare("DELETE FROM creations WHERE day < ?").bind(Math.floor(now / 86_400)).run();
   const ends = { used: now - 60 * 60, passes: now, sessions: now, grants: now };
   await env.DB.batch(Object.entries(ends).map(([table, before]) => env.DB.prepare(`DELETE FROM ${table} WHERE expires < ?`).bind(before)));
 }

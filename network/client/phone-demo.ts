@@ -109,12 +109,14 @@ const bobInWorkshop = newPerson("bob");
 const joiners = ["ivy", "jun", "kai", "lena", "noor", "ola", "remy", "tess", "vera", "yuki", "zara", "omar"];
 
 const cabinDb = mkdtempSync(join(tmpdir(), "fatline-cabin-"));
+// Notifications go nowhere unless PUSH_RELAYS names your relay, such as https://push.example.com.
+const relayVar: Record<string, string> = process.env.PUSH_RELAYS ? { PUSH_RELAYS: process.env.PUSH_RELAYS } : {};
 const pqVar: Record<string, string> = process.env.PQ_REQUIRED ? { PQ_REQUIRED: process.env.PQ_REQUIRED } : {};
-const cabin = await startNetwork({ port: 8787 + OFFSET, persistTo: cabinDb, pq: true });
+const cabin = await startNetwork({ port: 8787 + OFFSET, vars: relayVar, persistTo: cabinDb, pq: true });
 // Pine Street also has the web app: http://localhost:8788 in a browser, once `npm run build:web` has run.
-const pine = await startNetwork({ port: 8788 + OFFSET, vars: { DIAGNOSTICS: "on", ...pqVar }, pq: true });
-const orchard = await startNetwork({ port: 8789 + OFFSET, vars: pqVar, pq: true });
-const workshop = await startNetwork({ port: 8790 + OFFSET, vars: { DIAGNOSTICS: "on" }, pq: true });
+const pine = await startNetwork({ port: 8788 + OFFSET, vars: { DIAGNOSTICS: "on", ...pqVar, ...relayVar }, pq: true });
+const orchard = await startNetwork({ port: 8789 + OFFSET, vars: { ...pqVar, ...relayVar }, pq: true });
+const workshop = await startNetwork({ port: 8790 + OFFSET, vars: { DIAGNOSTICS: "on", ...relayVar }, pq: true });
 
 /** Opens `person`'s account with `invite`, or the admin code, which makes the first the admin, and signs in. */
 async function member(network: TestNetwork, person: Person, invite?: string) {

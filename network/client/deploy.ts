@@ -1,6 +1,6 @@
 /**
  * Puts this folder on the Cloudflare account Wrangler is signed in to as a Fatline network, checks it,
- * and prints a code that makes whoever scans it first the admin. `./deploy.sh` runs it (SETUP.md).
+ * and prints a link that makes whoever uses it first the admin. `./deploy.sh` runs it (SETUP.md).
  * Running it again with the same --name updates that network and keeps its settings.
  */
 import { spawnSync } from "node:child_process";
@@ -17,7 +17,7 @@ import type { Config } from "./deploy-config.ts";
 
 const HELP = `Usage: ./deploy.sh [options]
 
-Deploys a Fatline network to your Cloudflare account, checks it, and prints a code that makes you
+Deploys a Fatline network to your Cloudflare account, checks it, and prints a link that makes you
 its admin. Run it again with the same --name to update the network; its settings carry over.
 
   --name NAME         Worker, database and bucket name. Default fatline-network
@@ -143,6 +143,7 @@ async function main() {
     const match = /^([A-Z][A-Z0-9_]*)=(.*)$/s.exec(pair);
     if (!match) fail(`--var takes KEY=VALUE, not ${pair}.`);
     if (["ADMIN_CODE", "MEDIA_SECRET"].includes(match[1]!)) fail(`${match[1]} is a secret: npx wrangler secret put ${match[1]} -c networks/${name}.jsonc`);
+    if (match[1] === "IPHONE_DOWNLOAD_URL" && !/^(https:\/\/[^\s"'<>]+)?$/.test(match[2]!)) fail("IPHONE_DOWNLOAD_URL takes an https:// address.");
     extra[match[1]!] = match[2]!;
   }
   const dryRun = options["dry-run"]!;
@@ -187,10 +188,12 @@ async function main() {
   const template = readConfig(join(root, "wrangler.jsonc"));
   const previousHost: string | undefined = previous?.vars?.NETWORK_HOST;
   if (previousHost && domain && domain !== previousHost) {
-    fail(`${name} is at ${previousHost}. A new address means every member adds the network again; to do that anyway, edit networks/${name}.jsonc.`);
+    fail(`${name} is at ${previousHost}. A new address leaves every passkey behind, so everyone has to be let in again; to do that anyway, edit networks/${name}.jsonc.`);
   }
   const host = domain ?? previousHost;
   const config = networkConfig({ template, previous, name, host, databaseId: database?.uuid, pictures, extra });
+  // Named in the config, so later commands with `-c` go to this account even when the sign-in has several.
+  if (!offline) config.account_id = process.env.CLOUDFLARE_ACCOUNT_ID;
   const vars: Record<string, string> = config.vars;
 
   mkdirSync(join(root, "networks"), { recursive: true });
@@ -252,6 +255,8 @@ async function main() {
   const base = host ? `https://${host}` : result?.targets?.find((target) => /^https:\/\/[^/]+\.workers\.dev$/.test(target));
   if (!base) fail("Deployed, but Wrangler didn't say the address. `npx wrangler deployments list` shows it.");
   const address = new URL(base).host;
+  // For `npm run admin`, which links to the admin pages there.
+  writeFileSync(join(root, "networks", `${name}.address`), `${address}\n`);
 
   // 8. Wait for the address, through Cloudflare's DNS over HTTPS: a resolver keeps an early "no such
   // host" for a while. Its first request also makes the tables.
@@ -296,11 +301,13 @@ async function main() {
   if (claimed) {
     say(`Its admin is member ${claimed}, who signs in on a new device with their passkey.`);
   } else if (code) {
-    say(`\nGet Fatline for iPhone first: ${vars.IPHONE_DOWNLOAD_URL || "https://testflight.apple.com/join/SnTSSbrE"}`);
-    say("Then scan this with your iPhone's camera to join as its admin, or in Fatline, tap Can't sign in?, then Use its address, and enter the code below.");
-    say("Whoever uses it first is the admin, so keep it to yourself.\n");
-    say(qr(`fatline://join?network=${encodeURIComponent(address)}&invite=${encodeURIComponent(code)}`));
-    say(`\n${code}@${address}`);
+    say("\nTo become its admin, open this in a browser on your computer. Whoever opens it first is the admin, so keep it to yourself.\n");
+    say(`${base}/i/${code}`);
+    if (vars.IPHONE_DOWNLOAD_URL) {
+      say(`\nOr with your iPhone app: get it from ${vars.IPHONE_DOWNLOAD_URL}, then scan this with the Camera, or tap Can't sign in?, then Use its address, and enter the code under it.\n`);
+      say(qr(`fatline://join?network=${encodeURIComponent(address)}&invite=${encodeURIComponent(code)}`));
+      say(`\n${code}@${address}`);
+    }
   } else {
     say(`It has an admin code from an earlier run that isn't in networks/${name}.code. Set a new one: npx wrangler secret put ADMIN_CODE -c networks/${name}.jsonc`);
   }
@@ -309,7 +316,8 @@ async function main() {
       ? `\nPictures are off (--no-pictures). Run ./deploy.sh --name ${name} without it to turn them on.`
       : `\nPictures are off: this account has no R2. Add R2 in the Cloudflare dashboard (R2, then the checkout), then run ./deploy.sh --name ${name} again.`);
   }
-  say(`\nUpdate later: git pull && npm ci && ./deploy.sh --name ${name}`);
+  say(`\nMake invites on the admin pages: npm run admin${name === "fatline-network" ? "" : ` -- --name ${name}`}`);
+  say(`Update later: git pull && npm ci && ./deploy.sh --name ${name}`);
   if (live) say(`Undo this deploy: npx wrangler rollback ${live} -c networks/${name}.jsonc`);
   say("Whoever can open this Cloudflare account can read everything posted on the network.");
   if (problems.length) process.exitCode = 1;

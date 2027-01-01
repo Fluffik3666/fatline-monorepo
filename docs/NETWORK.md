@@ -845,7 +845,7 @@ request: <code>
 - The same device asking again with the link it spent gets `200` and the same answer, for a day, while the device is signed in.
 - Any other device key the network has seen is a `409`, `device-known`.
 
-`GET /b` is one page for every link. It reads nothing and is never sent a code. Its script sends the code on to the web app at `/welcome-back#<code>`, on phones too, in place of itself in the history. A code that's missing or cut short gets "This link isn't complete. Ask whoever sent it for a new one." The web app takes the code off its address at once, keeps it with a device key it makes, opens the link, joins and signs in, then asks for a passkey. A reload or a failure picks up where it stopped.
+`GET /b` is one page for every link. It reads nothing and is never sent a code. Its script sends the code on to the web app at `/welcome-back#<code>`, on phones too, in place of itself in the history. On a phone, where the network offers no iPhone app, the page only says to open the link on a computer, and nothing is spent. A code that's missing or cut short gets "This link isn't complete. Ask whoever sent it for a new one." The web app takes the code off its address at once, keeps it with a device key it makes, opens the link, joins and signs in, then asks for a passkey. A reload or a failure picks up where it stopped.
 
 Fatline for iPhone doesn't take the code itself. A member opens the link in a browser, saves a passkey there, and signs in to the app with it.
 
@@ -962,7 +962,7 @@ The web app (`network/web`) is served by the network itself, so every request it
 - **Reads** are kept on the computer with their `ETag` and asked again with `If-None-Match`.
 - **Previews** come from the server (`Fatline-Previews: server`), except for a link to a post on X. The web app cards that itself from X's oEmbed, with the author's name and handle and the post's text and no picture, and sends it with `PUT /posts/{hash}/previews`: at once for a post from this browser, and after two minutes for one of the member's from an app, which usually sends its own.
 - **A link at the end of a post's text** is left out when a card under it says it. A link with no card stays, and so does one in the middle of the text.
-- **The admin pages** open from the iPhone app's one-time link (`POST /admin-link`). The web app says so to the admin, and offers none itself.
+- **The admin pages** open from a one-time link. The iPhone app asks for one (`POST /admin-link`), or whoever holds the server's Cloudflare account writes one to its database (`npm run admin`), tied to the admin's newest live key. A browser's session can't ask for one. The web app tells the admin which to use.
 - **The Lobby** isn't in the web app.
 
 ## Usernames
@@ -981,14 +981,14 @@ A post's link is `https://<host>/p/<hash>`. For a network that moved, a link wit
 
 - **Inside the apps,** it opens the post on that network. As an embed, it shows as a quote: answers carry the post it names (`post` on the link embed), and its author hears of it as a quote in Activity, as with a `cast_id`.
 - **On a computer,** it opens the web app.
-- **On a phone,** the server answers with a page that says Open in Fatline and links to `fatline://open?network=<host>&post=<hash>`. The page tries that link once as it loads, and shows nothing from the post.
+- **On a phone,** where the network offers an iPhone app, the server answers with a page that says Open in Fatline and links to `fatline://open?network=<host>&post=<hash>`. The page tries that link once as it loads, and shows nothing from the post. Where it offers none, the page says to open the link on a computer.
 - **Optionally,** a server with `APPLE_APP_ID` set serves Apple's association file at `/.well-known/apple-app-site-association`, covering `/p/*` and `/w/*`, so an app whose Associated Domains name its domain opens these links without the page. Without the setting it's a `404`.
 
 ## Invite links
 
 An invite's link is `https://<host>/i/<code>`, which the admin sends.
 
-- **It always opens the web join,** on phones and computers alike, never the app, even where the app is installed: it isn't in Apple's association file. The account and its passkey are made there.
+- **It always opens the web join,** on phones and computers alike, never the app, even where the app is installed: it isn't in Apple's association file. The account and its passkey are made there. On a phone, where the network offers no iPhone app, it says to open the link on a computer before anything is made.
 - **Fatline for iPhone takes the link typed or pasted into Add Network,** and the same invite as `CODE@friends.example.com` or `fatline://join?network=<host>&invite=<code>`. It opens `/i/<code>?in=app` in a system browser sheet. That page ends with a link to `fatline://joined?network=<host>`, and the app then signs in with the passkey just made.
 - **A link preview shows the network,** for a code that can let someone in: the page's `<head>` has `og:title`, “You’re invited to join” and the network's name, and `og:image`, a 1200 × 630 PNG at `/i/<code>/card.png` that says the same beside the network's picture, or its first letter without one. A name with letters the server can't draw, such as Greek or an emoji, gets the network's picture by itself, or none. A dead or made-up code's page has neither, and its picture is a `404`.
 - **Loading the page spends nothing,** because link previews and link checkers load it too. Opening an account does.
@@ -1000,8 +1000,8 @@ What a server answers outside `/api`. A phone is a user agent with `Mobi`, `iPho
 
 | Address | Answers |
 | --- | --- |
-| `/`, `/activity`, `/members`, `/members/<fid>`, `/saved`, `/search`, `/settings` and its panes, and `/p/<hash>` under `/activity`, `/saved` or `/search` | The web app. On a phone, a page that points to Fatline for iPhone: `IPHONE_DOWNLOAD_URL`, or else its public TestFlight link |
-| `/` on a phone, with `PUBLIC_WELCOME=on` | A home page with the network's name, its picture and a link to open the app for that host |
+| `/`, `/activity`, `/members`, `/members/<fid>`, `/saved`, `/search`, `/settings` and its panes, and `/p/<hash>` under `/activity`, `/saved` or `/search` | The web app. On a phone, a page that opens the iPhone app or links to where to get it, `IPHONE_DOWNLOAD_URL`. Without that setting, one line that says to use a computer |
+| `/` on a phone, with `PUBLIC_WELCOME=on` | A home page with the network's name, its picture and a link to open the app for that host. Without `IPHONE_DOWNLOAD_URL`, it says to use a computer instead |
 | `/p/<hash>` | [Links to posts](#links-to-posts) |
 | `/i/<code>`, `/i/<code>/card.png` | [Invite links](#invite-links) |
 | `/b`, `/welcome-back` | [Welcome-back links](#welcome-back-links) |
@@ -1051,7 +1051,7 @@ network ──handle, sealed note──▶ relay ──▶ Apple ──▶ phone
 | `POST /me/push/test` | | `200 { "result", "reason"? }`. A `test` note to this device, sent at once. `404`, `no-push` when this network has nowhere to send it |
 | `POST /join` | An optional `push: { "relay", "handle", "key", "tz" }` | [Anyone](#anyone) |
 
-- **`relay`** is one the network lists (`PUSH_RELAYS`, by default `https://push.fatline.tech`, and `none` turns notifications off), compared without a trailing slash, up to 512 characters. Any other answers `400`, `unknown-relay`, so nobody can point the server at an address of their choosing. A join answered that way changed nothing, so the app sends it again without `push`.
+- **`relay`** is one the network lists (`PUSH_RELAYS`; unset or `none`, the network sends no notifications), compared without a trailing slash, up to 512 characters. Any other answers `400`, `unknown-relay`, so nobody can point the server at an address of their choosing. A join answered that way changed nothing, so the app sends it again without `push`.
 - **`handle`** is the device's handle at that relay, 16 random bytes as 22 base64url characters. **`key`** is a random 32-byte key the device made for this network, as hex.
 - **`tz`** is where the device is, as a time zone's name such as `America/New_York`, for when its summaries go. Left out, it stays as it was, or UTC for a new device. One the server's clock doesn't know is UTC. One that isn't a zone's name at all answers `400`.
 - **`level`** is `digest` (new posts in a summary twice a day, replies and mentions at once), `all` (each new post, replies, and mentions), `replies` (replies and mentions), or `off`, and `digest` when left out.

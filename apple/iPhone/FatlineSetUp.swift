@@ -132,7 +132,7 @@ final class FatlineSetUp {
         let pass: @MainActor @Sendable (String, Data) async throws -> String = { host, key in try await account.pass(host: host, deviceKey: key, purpose: .link) }
         try await model.linkFatline(host, pass: pass)
         // The rest too. One that fails, or that doesn't take it yet, asks by itself once it's showing.
-        for other in model.memberships where other.host != host && other.status == .approved && other.hasOwnDevice
+        for other in model.opened where other.host != host && other.status == .approved && other.hasOwnDevice
             && other.fatlineLinked != true && account.serves(other.host) {
             // The passkey was used for this one: a session that ends now brings no second Face ID.
             guard account.current != nil else { break }

@@ -77,7 +77,7 @@ function fakeLimiter(limit: number) {
   return { limiter: limiter as unknown as RateLimit, counts };
 }
 
-export function service(options: { unsigned?: number; session?: number; passes?: number; creates?: number; signal?: string; secret?: string } = {}) {
+export function service(options: { unsigned?: number; session?: number; passes?: number; creates?: number; clear?: string; signal?: string; secret?: string } = {}) {
   const { db, sqlite } = fakeD1();
   const unsigned = fakeLimiter(options.unsigned ?? 1000);
   const session = fakeLimiter(options.session ?? 1000);
@@ -85,6 +85,7 @@ export function service(options: { unsigned?: number; session?: number; passes?:
     DB: db,
     CHALLENGE_SECRET: options.secret ?? "a test secret, thirty-two characters or more",
     SIGNAL_UNKNOWN: options.signal ?? "on",
+    ...(options.clear === undefined ? {} : { CLEAR_UNUSED: options.clear }),
     UNSIGNED: unsigned.limiter,
     SESSION: session.limiter,
     PASSES: fakeLimiter(options.passes ?? 1000).limiter,

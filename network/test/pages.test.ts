@@ -6,7 +6,7 @@ import { useCabin } from "./fixtures.ts";
 
 /** Pages outside the API, and old builds. Against the real Worker on a local D1, with a network of this file's own. */
 
-const fixture = useCabin();
+const fixture = useCabin({ IPHONE_DOWNLOAD_URL: "https://testflight.apple.com/join/example" });
 /** A computer gets the web app at a post's link; a phone gets the page with the button. */
 const phone = { headers: { "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1" } };
 

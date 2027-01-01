@@ -88,6 +88,8 @@ struct NetworkMark: View {
     var pixels = NetworkMarkImage.iconPixels
     /// The picture, already loaded by whoever draws the mark, for a mark that must show it at once.
     var ready: CGImage? = nil
+    /// Asks the network for nothing: the picture if it's already in memory, or else the letter.
+    var cachedOnly = false
 
     /// The picture this mark loaded, with the icon it's for, so a mark that moves to another network
     /// never draws the last one's while the new one loads.
@@ -143,7 +145,7 @@ struct NetworkMark: View {
                 loaded = (icon, hit)
                 return
             }
-            guard let image = await CastImages.load(url, maxPixels: pixels) else { return }
+            guard !cachedOnly, let image = await CastImages.load(url, maxPixels: pixels) else { return }
             loaded = (icon, image)
             // The switcher's menu draws from the cache, so it has the picture next time it opens.
         }

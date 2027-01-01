@@ -2,7 +2,7 @@
 
 A private network in a box: a small social network on a server of your own, for people you know. Everyone in one can read everyone else, and nobody outside can read anything. It's invite only, and a network you host keeps its own usernames and sign-ins.
 
-There's an iPhone app, for iOS 27 or later, and a web app for computers that each network serves itself. There's no Android app.
+Each network serves its own web app, for computers. There's also an iPhone app, for iOS 27 or later. **The copy of it on TestFlight only opens networks Fatline has approved,** so for a network of your own, use the web app or build your own copy. There's no Android app.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.webp">
@@ -13,7 +13,7 @@ There's an iPhone app, for iOS 27 or later, and a web app for computers that eac
 
 | Folder | What it is | Get it |
 | --- | --- | --- |
-| [`apple`](apple) | The iPhone app | [Join the beta on TestFlight](https://testflight.apple.com/join/SnTSSbrE) |
+| [`apple`](apple) | The iPhone app | [Build your own copy](apple/README.md) |
 | [`network`](network) | A network's server, a Cloudflare Worker on D1 and R2, and the web app it serves | [Try it locally](network/README.md#try-it), or [deploy it](network/SETUP.md) |
 | [`account`](account) | The server behind the one Fatline passkey. Fatline runs it, and your own network doesn't need it | |
 | [`site`](site) | [fatline.tech](https://fatline.tech). Your own network doesn't need it either | |
@@ -25,7 +25,7 @@ There's an iPhone app, for iOS 27 or later, and a web app for computers that eac
 - **A new phone or browser:** your passkey lets it in, or a device that's signed in approves it. Lost everything? The admin sends a welcome-back link, good once.
 - **Posts** have replies, likes, mentions, quotes, pictures and stories. They stay on the network, and each network says how long it keeps them.
 - **Pictures:** upload your own, or keep the one made from your username.
-- **Notifications,** on iPhone: new posts, replies, mentions, and for the admin, reports. Each note is sealed for one device with a key that device made, and passes through Fatline's relay at push.fatline.tech, which can't read it; the iPhone writes the words. The [Notifications section](docs/NETWORK.md#notifications) of the spec has the details.
+- **Notifications,** on iPhone: new posts, replies, mentions, and for the admin, reports. Each note is sealed for one device with a key that device made, and passes to Apple through a relay run by whoever built the app, which can't read it; the iPhone writes the words. The [Notifications section](docs/NETWORK.md#notifications) of the spec has the details.
 
 [docs/NETWORK.md](docs/NETWORK.md) is the spec, written so anyone can build a client or a server against it, and [`network`](network) is a server that follows it. To set up your own, give a coding agent [this guide](network/SETUP.md).
 
@@ -35,9 +35,8 @@ You need:
 
 - A Cloudflare account, with its email address verified. The free plan is enough to start.
 - A Mac or Linux computer with Node.js 22.18 or later, `git`, `jq` and `curl`.
-- An iPhone on iOS 27 or later, to become the network's admin and make invites.
 
-Fatline doesn't host networks for other people: each one runs on its admin's own account.
+Fatline doesn't host networks for other people: yours runs on your own account, and nothing in it goes through Fatline.
 
 ```bash
 git clone --depth 1 https://github.com/danromero/fatline-monorepo.git
@@ -45,9 +44,11 @@ cd fatline-monorepo/network
 ./deploy.sh                      # or: ./deploy.sh --domain social.example.com --title "Book Club" --keep 30
 ```
 
-`deploy.sh` signs in to Cloudflare, makes the database and picture bucket, deploys the server and web app, checks them, and prints a QR code. Scan it with [Fatline from TestFlight](https://testflight.apple.com/join/SnTSSbrE) to claim the network as its admin, then make invites from Settings › Manage Network. Pictures need R2, which Cloudflare adds to an account with a card but doesn't charge for under 10 GB.
+`deploy.sh` signs in to Cloudflare, makes the database and picture bucket, deploys the server and web app, checks them, and prints a link. Open it in your computer's browser to become the network's admin. `npm run admin` then opens the admin pages, where you make invites. Pictures need R2, which Cloudflare adds to an account with a card but doesn't charge for under 10 GB.
 
-[network/SETUP.md](network/SETUP.md) has every step, option and fix, written so you can hand it to a coding agent. It also says what still goes through Fatline: the TestFlight app and its notification relay, which can't read what it passes on.
+**On phones:** you and your members read and post from a computer. For iPhones, build your own copy of the app, which takes a paid Apple Developer account, and your own relay for notifications ([how](network/SETUP.md#on-an-iphone)).
+
+[network/SETUP.md](network/SETUP.md) has every step, option and fix, written so you can hand it to a coding agent.
 
 Stuck? [Open an issue](https://github.com/danromero/fatline-monorepo/issues) with the step and what it printed. Issues are public, so leave out your admin code, invite links and anything from your network.
 

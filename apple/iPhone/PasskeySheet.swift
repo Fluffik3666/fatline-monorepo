@@ -125,6 +125,7 @@ final class PasskeySheet: NSObject {
     /// Opens the network's join page (`/i/<code>?in=app`) in an ephemeral `ASWebAuthenticationSession`
     /// (O1). Returns the joined network's host on `fatline://joined?network=<host>`.
     static func webJoin(host: String, code: String) async throws -> String {
+        try ApprovedNetworks.shared.refuse(host)
         var components = URLComponents(url: NetworkMessages.origin(host).appending(path: "i/\(code)"), resolvingAgainstBaseURL: false)!
         components.queryItems = [URLQueryItem(name: "in", value: "app")]
         guard let url = components.url else { throw Problem.failed("That invite link isn’t valid.") }
@@ -143,6 +144,7 @@ final class PasskeySheet: NSObject {
     /// answer back here, to this session alone; the app sends it with its own device key's signature. The
     /// page never signs anyone in: a link to it that someone else made would let their device in.
     static func webUse(host: String, _ options: PasskeyUseOptions) async throws -> PasskeyAssertion {
+        try ApprovedNetworks.shared.refuse(host)
         var components = URLComponents(url: NetworkMessages.origin(host).appending(path: "app-signin"), resolvingAgainstBaseURL: false)!
         var fragment = URLComponents()
         fragment.queryItems = [URLQueryItem(name: "challenge", value: options.challenge)]
@@ -204,6 +206,7 @@ final class PasskeySheet: NSObject {
     private var continuation: CheckedContinuation<ASAuthorization, any Error>?
     private var controller: ASAuthorizationController?
     private var webSession: ASWebAuthenticationSession?
+    private var webContinuation: CheckedContinuation<URL, any Error>?
 
     /// Whether a sheet showed over the app: the scene stops being active under one.
     private var covered = false
@@ -242,24 +245,24 @@ final class PasskeySheet: NSObject {
     private func showWeb(url: URL) async throws -> URL {
         try await lastSheetGone()
         return try await withCheckedThrowingContinuation { continuation in
+            webContinuation = continuation
             let session = ASWebAuthenticationSession(url: url, callbackURLScheme: "fatline") { [weak self] callbackURL, error in
                 Task { @MainActor in
-                    self?.webSession = nil
-                    if let callbackURL {
-                        continuation.resume(returning: callbackURL)
-                    } else {
-                        continuation.resume(throwing: error ?? Problem.cancelled)
-                    }
+                    self?.finishWeb(callbackURL.map(Result.success) ?? .failure(error ?? Problem.cancelled))
                 }
             }
             session.presentationContextProvider = self
             session.prefersEphemeralWebBrowserSession = true
-            self.webSession = session
-            if !session.start() {
-                self.webSession = nil
-                continuation.resume(throwing: Problem.failed("Couldn’t open the sign-in sheet."))
-            }
+            webSession = session
+            if !session.start() { finishWeb(.failure(Problem.failed("Couldn’t open the sign-in sheet."))) }
         }
+    }
+
+    /// Answers once: a session that can't start, as when an alert is over the app, says so and calls back too.
+    private func finishWeb(_ result: Result<URL, any Error>) {
+        webContinuation?.resume(with: result)
+        webContinuation = nil
+        webSession = nil
     }
 
     private func finish(_ result: Result<ASAuthorization, any Error>) {

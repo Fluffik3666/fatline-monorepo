@@ -236,7 +236,7 @@
       <p>Fatline is a private social network for people who know each other. Each network is its own small server, run by its admin. Everyone inside can read everything. Nobody outside can read anything.</p>
 
       <figure>
-        <svg viewBox="0 0 340 360" role="img" aria-label="The iPhone app and the web app send signed posts to the network, a Cloudflare Worker on the admin’s account, with members and posts in D1 and pictures in R2. The network sends sealed notifications through the push relay and Apple to the iPhone.">
+        <svg viewBox="0 0 340 360" role="img" aria-label="The iPhone app and the web app send signed posts to the network, a Cloudflare Worker on the admin’s account, with members and posts in D1 and pictures in R2. For networks with an iPhone app, the network sends sealed notifications through that app’s push relay and Apple to the iPhone.">
           <defs>
             <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="head" d="M0 0L10 5L0 10z"/></marker>
           </defs>
@@ -257,8 +257,8 @@
           <text class="t" x="250.5" y="185">R2</text>
           <text class="s" x="250.5" y="204">pictures</text>
           <line class="arrow" x1="50" y1="237" x2="50" y2="318" marker-end="url(#ah)"/>
-          <text class="s" x="62" y="274" style="text-anchor: start">sealed notifications,</text>
-          <text class="s" x="62" y="291" style="text-anchor: start">which only the iPhone can open</text>
+          <text class="s" x="62" y="274" style="text-anchor: start">where there’s an iPhone app: sealed</text>
+          <text class="s" x="62" y="291" style="text-anchor: start">notifications only the iPhone can open</text>
           <rect class="box" x="1" y="319" width="98" height="40" rx="8"/>
           <text class="t" x="50" y="343.5">Push relay</text>
           <line class="arrow" x1="99" y1="339" x2="120" y2="339" marker-end="url(#ah)"/>
@@ -273,18 +273,21 @@
       <h2>One server per network</h2>
       <p>A network runs on its admin’s own Cloudflare account, or on Dan Romero’s if its address ends in fatline.tech. The free plan covers a small group. No central Fatline server holds anyone’s posts.</p>
       <p>The admin decides who gets in and how long posts last: for good, 30 days or 14 days. Stories and Lobby chat last 24 hours.</p>
-      <p>A network contacts only three things outside itself: the notification relay, Fatline’s account server where it uses Fatline accounts, and the pages people link to from the web app, to make previews.</p>
+      <p>At most, a network contacts three things outside itself: a notification relay, if it has an iPhone app; Fatline’s account server, if it uses Fatline accounts; and the pages people link to from the web app, to make previews. One you host yourself contacts nothing of Fatline’s, unless Fatline has approved it for the iPhone app.</p>
+
+      <h2>iPhone and web</h2>
+      <p>Every network has a web app, for computers. Fatline’s iPhone app only opens networks Fatline has approved. Anyone else who runs a network can build their own copy of the app.</p>
 
       <h2>Getting in</h2>
       <p>There’s no email or phone number. The admin sends an invite link. You open it, pick a username and save a passkey. On networks that use Fatline accounts, that one passkey gets you into each one you’re invited to.</p>
-      <p>The passkey lets you in on a new phone or browser. Your iPhone can also sign in a browser by scanning a code. If you lose everything, the admin can send a welcome-back link that works once, within a day.</p>
+      <p>The passkey lets you in on a new phone or browser. Where a network has an iPhone app, it can also sign in a browser by scanning a code. If you lose everything, the admin can send a welcome-back link that works once, within a day.</p>
 
       <h2>Signed posts</h2>
       <p>Each device makes its own keys, and they never leave it. They sign everything you post, for that network only. The server checks each signature when a post arrives. The iPhone app checks it again, and hides a post that was changed.</p>
       <p>Usernames, like counts, link previews and Lobby chat aren’t covered, so the apps take the server’s word for those.</p>
 
       <h2>Notifications</h2>
-      <p>Apple only accepts notifications sent with the app’s own key, so every network sends them through one relay, push.fatline.tech. The network seals each one for your iPhone first, so neither the relay nor Apple can read it.</p>
+      <p>Notifications come only to the iPhone app. Apple accepts them only from a server that holds the app’s own key, called a relay. Networks that Fatline’s app opens use Fatline’s, push.fatline.tech. Someone who builds their own copy of the app runs their own. The network seals each notification for your iPhone first, so neither the relay nor Apple can read it.</p>
       <p>By default, new posts arrive as a summary twice a day, and replies and mentions right away.</p>
 
       <h2>What the admin can see</h2>

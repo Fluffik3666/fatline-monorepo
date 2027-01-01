@@ -1,3 +1,4 @@
+import { iphoneApp } from "../lib/iphone.ts";
 import { StoryRings } from "./stories.tsx";
 import type { ActivityItem, BrowserNote, FeedJoin, Post } from "../../../src/protocol/api.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -51,7 +52,7 @@ export function Rail() {
     <nav class="rail" aria-label={network?.name ?? "Fatline"}>
       <div class="rail-row">
         <Mark name={network?.name ?? ""} icon={network?.icon} iconDark={network?.iconDark} />
-        <span class="stack"><span class="name clip">{network?.name ?? ""}</span><span class="meta clip">{members.length ? `${members.length} members` : location.host}</span></span>
+        <span class="stack"><span class="name clip">{network?.name ?? ""}</span><span class="meta clip">{members.length ? `${members.length} ${members.length === 1 ? "member" : "members"}` : location.host}</span></span>
       </div>
       <Link class="nav" href="/" current={main === "home"} onHere={toTop}><span class="glyph"><Icon name="house" /></span>Home</Link>
       <Link class="nav" href="/activity" current={main === "activity"} onHere={toTop} label={count ? `Activity, ${count} new` : undefined}>
@@ -326,8 +327,8 @@ export function SettingsColumn() {
         <Link class="item" href="/settings/browsers" current={browsers}><span class="glyph"><Icon name="laptop" size={20} /></span><span class={`grow${browsers ? " strong" : ""}`}>Browsers</span><Icon name="next" size={16} bold /></Link>
         <div class="rule inset" />
         <Link class="item" href="/settings/passkeys" current={passkeys}><span class="glyph"><Icon name="key" size={20} /></span><span class={`grow${passkeys ? " strong" : ""}`}>Passkeys</span>{kept ? <span class="meta">{kept.length || "None"}</span> : null}<Icon name="next" size={16} bold /></Link>
-        <div class="rule inset" />
-        <a class="item" href="https://fatline.tech" target="_blank" rel="noopener noreferrer"><span class="glyph"><Icon name="phone" size={20} /></span><span class="grow">Fatline for iPhone</span><Icon name="out" size={16} bold /></a>
+        {iphoneApp ? <><div class="rule inset" />
+        <a class="item" href={iphoneApp} target="_blank" rel="noopener noreferrer"><span class="glyph"><Icon name="phone" size={20} /></span><span class="grow">Fatline for iPhone</span><Icon name="out" size={16} bold /></a></> : null}
         <div class="rule" />
         {network ? (
           <>
@@ -344,7 +345,7 @@ export function SettingsColumn() {
           </>
         ) : null}
         <p class="note meta">{location.host}{network ? `. ${network.retention === "forever" ? "Posts are kept." : `Posts vanish after ${network.retention}.`}` : ""}</p>
-        {admin ? <p class="note meta">The admin pages are in Fatline on your iPhone.</p> : null}
+        {admin ? <p class="note meta">{iphoneApp ? "The admin pages are in Fatline on your iPhone." : "To open the admin pages, run npm run admin where you deployed this network."}</p> : null}
       </div>
     </main>
   );
@@ -540,7 +541,7 @@ export function LeavePane() {
         {network?.you.role === "admin" ? <p>The person who runs this network can't leave it.</p> : (
           <>
             <p>Your posts, replies, and likes here are deleted. To come back, you’ll need a new invite.</p>
-            <span class="meta">It signs you out of {name} everywhere: this browser, your iPhone, and any other browser.</span>
+            <span class="meta">It signs you out of {name} everywhere: {iphoneApp ? "this browser, your iPhone, and any other browser" : "this browser and any other"}.</span>
             <div class="btns">
               <button class="btn danger" disabled={leaving} onClick={() => void go()}>{leaving ? "Leaving…" : `Leave ${name}`}</button>
               <Link class="btn out" href="/settings">Cancel</Link>

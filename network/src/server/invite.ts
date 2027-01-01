@@ -16,8 +16,6 @@ import { settings } from "./store.ts";
  * too; joining does.
  */
 
-/** Fatline's public TestFlight link, where iPhones go without IPHONE_DOWNLOAD_URL. */
-export const PUBLIC_IPHONE_DOWNLOAD = "https://testflight.apple.com/join/SnTSSbrE";
 const FONTS: Record<string, ArrayBuffer> = { "Inter-Regular.woff2": interRegular, "Inter-SemiBold.woff2": interSemiBold };
 
 /** One of the web app's fonts, kept for a year, or null when `file` isn't one. */

@@ -4,7 +4,7 @@ import worker, { cleanup } from "../src/index.ts";
 import { fromBase64url } from "../../network/src/protocol/base64url.ts";
 import { SoftPasskey } from "../../network/client/passkey.ts";
 import { route } from "../src/app.ts";
-import { app, appMake, appSignIn, CLUB, KEY, LOUNGE, makeOn, seconds, service } from "./helpers.ts";
+import { app, appMake, appSignIn, CLUB, KEY, LOUNGE, makeOn, seconds, service, useOn } from "./helpers.ts";
 
 const GATE = { host: LOUNGE, deviceKey: KEY, purpose: "signin" };
 
@@ -197,6 +197,23 @@ describe("limits and shape", () => {
     expect((await appSignIn(s, passkey)).status).toBe(200);
   });
 
+  it("starts 50 accounts a day for one address, which keeps no address, and joining on a network isn't counted", async () => {
+    const s = service();
+    const noon = Math.floor(seconds() / 86_400) * 86_400 + 43_200;
+    const start = (now: number, ip = "2001:db8:0:1::1") => app(s, "/app/create/options", { name: "junk" }, { now, ip });
+    for (let i = 0; i < 50; i++) expect((await start(noon)).status).toBe(200);
+    const full = await start(noon, "2001:db8:0:1:ffff::2");
+    expect([full.status, full.headers.get("retry-after")]).toEqual([429, "43200"]);
+    expect((await app(s, "/app/options", {}, { now: noon, ip: "2001:db8:0:1::1" })).status).toBe(200);
+    expect((await start(noon, "192.0.2.9")).status).toBe(200);
+    expect(JSON.stringify(s.rows("creations"))).not.toMatch(/2001:db8|192\.0/);
+    expect((await start(noon + 43_200)).status).toBe(200);
+    await cleanup(s.env, noon + 43_200);
+    expect(s.rows("creations")).toMatchObject([{ count: 1 }]);
+    await (await makeOn(s, LOUNGE)).send();
+    expect(s.rows("creations")).toMatchObject([{ count: 1 }]);
+  });
+
   it("counts nothing for a page on another site, which can't say it sends JSON", async () => {
     const s = service({ unsigned: 1 });
     for (const path of ["/app/options", "/app/pass"]) {
@@ -275,5 +292,71 @@ describe("the hourly job", () => {
     expect(count()).toEqual({ ...all, passes: 0, sessions: 0, used: 0 });
     await cleanup(s.env, seconds() + 2 * 86_400);
     expect(count()).toEqual({ accounts: 1, credentials: 1, memberships: 1, grants: 0, sessions: 0, passes: 0, used: 0 });
+  });
+
+  const DAY = 86_400;
+  const names = (s: ReturnType<typeof service>) => s.rows("accounts").map((row) => row.name).sort();
+
+  it("keeps accounts nobody used unless it's told to clear them", async () => {
+    for (const clear of [undefined, "off"]) {
+      const s = service({ clear });
+      await (await appMake(s, "junk")).send();
+      await cleanup(s.env, seconds() + 400 * DAY);
+      expect([names(s), s.rows("credentials").length]).toEqual([["junk"], 1]);
+    }
+  });
+
+  it("clears only accounts made in the app that no network has ever seen, after 30 days", async () => {
+    const s = service({ clear: "on" });
+    await (await appMake(s, "junk")).send();
+    // Made on a network's page.
+    await (await makeOn(s, LOUNGE, "joined")).send();
+    // Made in the app, its pass used on a network that never managed to say they joined.
+    const linked = await appMake(s, "linked");
+    const { token } = (await linked.send()).body;
+    const { pass } = (await app(s, "/app/pass", { ...GATE, purpose: "link" }, { token })).body;
+    await s.network(GATE.host).redeem(GATE.deviceKey, pass, "link");
+    // Made in the app, its passkey used on a network's page.
+    const used = await appMake(s, "used");
+    await used.send();
+    await (await useOn(s, LOUNGE, used.passkey, "join")).send();
+    // Joined and left.
+    const left = await makeOn(s, LOUNGE, "left");
+    const { networkId } = await left.send();
+    await s.network(LOUNGE).joined(networkId, "Lounge");
+    await s.network(LOUNGE).left(networkId);
+    // From before this was kept track of.
+    s.sqlite.exec("INSERT INTO accounts (id, name, seed, created) VALUES ('old', 'old', 'seed', 0)");
+
+    const all = ["joined", "junk", "left", "linked", "old", "used"];
+    // Twice each, as the hourly job comes by: the first takes out what had expired.
+    for (let i = 0; i < 2; i++) await cleanup(s.env, seconds() + 29 * DAY);
+    expect(names(s)).toEqual(all);
+    for (let i = 0; i < 2; i++) await cleanup(s.env, seconds() + 31 * DAY);
+    expect(names(s)).toEqual(all.filter((name) => name !== "junk"));
+    expect(s.rows("credentials")).toHaveLength(4);
+  });
+
+  it("keeps an account that joined while an older version, which marked nothing, was running", async () => {
+    const s = service({ clear: "on" });
+    const { networkId } = await (await makeOn(s, LOUNGE, "rollback")).send();
+    s.sqlite.exec("UPDATE accounts SET kept = 0");
+    await s.network(LOUNGE).joined(networkId, "Lounge");
+    expect(s.rows("accounts")).toMatchObject([{ kept: 1 }]);
+  });
+
+  it("leaves an account alone while a session or a pass is out", async () => {
+    const s = service({ clear: "on" });
+    const { passkey, send } = await appMake(s, "late");
+    await send();
+    const later = seconds() + 31 * DAY;
+    await cleanup(s.env, seconds() + 2 * DAY);
+    const { token } = (await appSignIn(s, passkey, {}, later)).body;
+    expect((await app(s, "/app/pass", { ...GATE, purpose: "link" }, { token, now: later })).status).toBe(200);
+    await cleanup(s.env, later);
+    expect(names(s)).toEqual(["late"]);
+    // Nobody used the pass: it and the session go by, then the account.
+    for (let i = 0; i < 2; i++) await cleanup(s.env, later + 2 * DAY);
+    expect(names(s)).toEqual([]);
   });
 });

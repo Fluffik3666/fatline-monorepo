@@ -240,27 +240,29 @@
         .text table + p { margin-top: var(--space-m); }
       </style>
 
-      <p>A Fatline network can run on your own Cloudflare account. One command sets it up, and Cloudflare’s free plan is meant to cover a small group. You become its admin by scanning a code with your iPhone.</p>
+      <p>A Fatline network can run on your own Cloudflare account. One command sets it up, and Cloudflare’s free plan is meant to cover a small group. What you get is a private website that you and your members open on a computer.</p>
 
       <h2>What you need</h2>
       <ul>
         <li>A Cloudflare account, with its email address verified. The free plan is enough to start.</li>
         <li>A Mac or Linux computer with Node.js 22.18 or later, git, curl and jq.</li>
-        <li><a href="https://testflight.apple.com/join/SnTSSbrE">Fatline for iPhone</a>, on iOS 27 or later, to scan the code that makes you the admin.</li>
       </ul>
 
       <h2>Set it up</h2>
       <pre><code>git clone --depth 1 \&#10;  https://github.com/danromero/fatline-monorepo&#10;cd fatline-monorepo/network&#10;./deploy.sh</code></pre>
-      <p>It signs you in to Cloudflare in your browser, makes the network’s database and picture storage, deploys it, checks it from outside, and prints a QR code. Scan the code with your iPhone’s camera to join as the admin. Whoever uses it first becomes the admin, so keep it to yourself.</p>
+      <p>It signs you in to Cloudflare in your browser, makes the network’s database and picture storage, deploys it, checks it from outside, and prints a link. Open it in your browser to join as the admin. Whoever uses it first becomes the admin, so keep it to yourself.</p>
       <p>The network gets a free <code>workers.dev</code> address. To use a domain that’s already on your Cloudflare account, and to name the network:</p>
       <pre><code>./deploy.sh --domain social.yourdomain.com \&#10;  --title "Book Club"</code></pre>
-      <p>Pick the address before anyone joins. The apps know a network by its address, so changing it later means everyone adds the network again.</p>
+      <p>Pick the address before anyone joins. Passkeys only work at the address they were made at, so changing it later means letting everyone in again.</p>
 
       <h2>Pictures</h2>
       <p>Pictures are kept in Cloudflare R2, which an account turns on through a checkout in the dashboard that may ask for a card. Without it, the network starts with no pictures. Turn R2 on later and run <code>./deploy.sh</code> again to add them.</p>
 
       <h2>Inviting people</h2>
-      <p>In the app, Settings, then Manage Network, opens the admin pages. Make an invite link there and send it to a friend, who opens it on a phone or a computer. Nobody gets in without one. <a href="https://github.com/danromero/fatline-monorepo/blob/main/network/SETUP.md">The full guide</a> covers your own domain, updates, backups, and what still goes through Fatline.</p>
+      <p>Run <code>npm run admin</code> in the same folder for a link to the admin pages. Make an invite there and send it to a friend, who opens it on a computer. Nobody gets in without one. <a href="https://github.com/danromero/fatline-monorepo/blob/main/network/SETUP.md">The full guide</a> covers your own domain, updates and backups.</p>
+
+      <h2>On iPhones</h2>
+      <p>The Fatline app only opens networks Fatline has approved. To put your own network on iPhones, build your own copy of the app. That takes a Mac with Xcode, a paid Apple Developer account, and your own relay for notifications. <a href="https://github.com/danromero/fatline-monorepo/blob/main/network/SETUP.md#on-an-iphone">The guide</a> says what to change.</p>
 
       <h2>Updating</h2>
       <pre><code>git pull &amp;&amp; npm ci &amp;&amp; ./deploy.sh</code></pre>

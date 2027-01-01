@@ -20,7 +20,8 @@ const webCSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src
   "connect-src 'self' https://publish.x.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 const fixture = useCabin();
-const namedSite = useCabin({ PUBLIC_WELCOME: "name" });
+const APP = "https://testflight.apple.com/join/example";
+const namedSite = useCabin({ PUBLIC_WELCOME: "name", IPHONE_DOWNLOAD_URL: APP });
 const publicSite = useCabin({ PUBLIC_WELCOME: "on" });
 const get = (path: string, agent = MAC, network = fixture.network) => network.fetch(path, { headers: { "user-agent": agent }, redirect: "manual" });
 
@@ -83,14 +84,41 @@ describe("the web app, on a computer", () => {
 });
 
 describe("the web app's address, on a phone", () => {
-  test("points to the iPhone app instead", async () => {
-    const response = await get("/", IPHONE);
+  test("points to the network's iPhone app, where it has one to offer", async () => {
+    const response = await get("/", IPHONE, namedSite.network);
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-security-policy") ?? "", /^default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-/);
     const page = await response.text();
-    assert.ok(page.includes(`href="fatline://open?network=${encodeURIComponent(fixture.network.host)}"`), page);
-    assert.ok(page.includes("https://testflight.apple.com/join/"), page);
+    assert.ok(page.includes(`href="fatline://open?network=${encodeURIComponent(namedSite.network.host)}"`), page);
+    assert.ok(page.includes(`href="${APP}"`), page);
     assert.ok(!page.includes("/app/"));
+    assert.match(await (await get(`/p/${HASH}`, IPHONE, namedSite.network)).text(), /Open in Fatline/);
+  });
+
+  test("says to use a computer where it has none, and never mentions an app", async () => {
+    for (const path of ["/", `/p/${HASH}`, "/b"]) {
+      const response = await get(path, IPHONE);
+      assert.equal(response.status, 200, path);
+      assert.equal(response.headers.get("content-security-policy"), "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'", path);
+      const page = await response.text();
+      assert.match(page, /computer's browser/, path);
+      assert.doesNotMatch(page, /fatline:\/\/|testflight|<script/, path);
+    }
+  });
+
+  test("has a service worker that changes with the app's address, so a kept page is fetched again", async () => {
+    const [without, withApp] = await Promise.all([fixture, namedSite].map(async (site) => (await get("/sw.js", MAC, site.network)).text()));
+    assert.equal(withApp, `${without}\n// iphone-app: ${APP}\n`);
+  });
+
+  test("names the app in its own pages, on a computer and on an invite, only where there is one", async () => {
+    for (const [site, app] of [[fixture, null], [namedSite, APP]] as const) {
+      const { code } = await site.as(alice).createInvite();
+      for (const [path, agent] of [["/", MAC], [`/i/${code}`, MAC], [`/i/${code}`, IPHONE], ["/welcome-back", IPHONE]] as const) {
+        const page = await (await get(path, agent, site.network)).text();
+        assert.equal(/<meta name="iphone-app" content="([^"]*)">.*<\/head>/s.exec(page)?.[1] ?? null, app, path);
+      }
+    }
   });
 
   test("serves the web join on invite links and /app-signin, and keeps post links as they were", async () => {

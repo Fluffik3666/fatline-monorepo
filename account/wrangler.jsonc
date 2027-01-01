@@ -25,7 +25,9 @@
   "vars": {
     // Whether a passkey nobody has answers `unknown`, which makes apps and pages tell the password manager
     // to drop it. Turn it off before restoring or moving the database: an empty one would drop good passkeys.
-    "SIGNAL_UNKNOWN": "on"
+    "SIGNAL_UNKNOWN": "on",
+    // `on` deletes accounts made in the app and never used on a network in 30 days. Off keeps them.
+    "CLEAR_UNUSED": "off"
   },
   // Secret, never in the repo: CHALLENGE_SECRET, at least 32 characters.
   // Errors only. Invocation logs would keep a record of who signs in and when.

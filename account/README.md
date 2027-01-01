@@ -9,9 +9,10 @@ The Cloudflare Worker behind the one Fatline passkey, at `account.fatline.tech`.
 - **Your account:** the username from your first network, and when it was made.
 - **Your passkey:** its public key, its label, whether it syncs, its count of uses, and when it was added and last used.
 - **Your networks:** each one's address and name, your ID there, and when you joined.
+- **For a day:** how many accounts were started from your internet address, under a hash of the address and the day.
 - **For a short time:** where you used the passkey, for a day, so a network can say you joined. App sessions last ten minutes and passes two, kept as hashes with the network and device key a pass is for. What has expired goes within the hour.
 
-It never gets your posts, pictures or profile. It keeps no history of sign-ins, only the last use. Your IP address is used to limit requests, and isn't stored in the database or written to its logs.
+It never gets your posts, pictures or profile. It keeps no history of sign-ins, only the last use. Your IP address is used to limit requests. Only that daily hash of it is stored, and it isn't written to its logs.
 
 `accounts.seed` makes everyone's network IDs. Losing it would make every member a stranger on every network, so a restore must bring `accounts` back whole.
 
@@ -26,6 +27,10 @@ An ID that's different on every network, and the username you picked on your fir
 
 A page on `account.fatline.tech` itself is refused everywhere.
 
+## Who can use it
+
+Only networks on the same Cloudflare account, since a service binding reaches no other. A pass the app asks for any other address can't be used. One address can start making an account 50 times a day in the app, finished or not. Joining on a network's page takes an invite, and isn't counted.
+
 ## Known limits
 
 - You can't yet delete an account, or remove or replace its passkey, here or in the app. If someone else gets your passkey, each network's admin can still sign you out there.
@@ -38,6 +43,7 @@ Found a way past what this page says? [Report it privately](https://github.com/d
 | Name | What |
 | --- | --- |
 | `CHALLENGE_SECRET` | A Worker secret, 32 characters or more. Without it every request fails. Changing it only ends sign-ins under way |
+| `CLEAR_UNUSED` | `on` deletes an account made in the app and never used on any network in 30 days, with its passkey. Off, they stay. Any account a network might know is never touched. A version from before `0002_unused.sql` doesn't mark accounts as used, so before turning this on, and after ever rolling back to one, run `UPDATE accounts SET kept = 1` on the database |
 | `SIGNAL_UNKNOWN` | `on` answers `unknown` for a passkey nobody has, and password managers then hide it. **Turn it `off` before restoring or moving the database**, or good passkeys get hidden |
 
 `wrangler.jsonc` has zeros for the database ID. Fatline deploys from a private copy with the real one.

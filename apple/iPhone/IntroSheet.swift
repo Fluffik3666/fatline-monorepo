@@ -268,7 +268,7 @@ struct LobbyIntro: ViewModifier {
             working = false
             showing = nil
             guard allowed.contains(push.authorization) else { return }
-            for host in Self.turnOnHosts(model.memberships) {
+            for host in Self.turnOnHosts(model.opened) {
                 var choices = model.pushChoices(for: host)
                 choices.lobby = true
                 try? await model.setPushChoices(choices, for: host)

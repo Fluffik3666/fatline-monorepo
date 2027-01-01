@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { after, before, describe, test } from "node:test";
 import { unstable_dev } from "wrangler";
+import { adminLinkSql } from "../client/admin-link.ts";
 import { NetworkClient } from "../client/client.ts";
 import { testConfig } from "../client/local.ts";
 import { rejects } from "./fixtures.ts";
@@ -40,6 +43,20 @@ const send = (path: string, init?: RequestInit) => fetch(`http://127.0.0.1:${wor
 const toWorker: typeof fetch = (input, init) => send(String(input).replace(`http://${HOST}`, ""), init);
 const open = (username: string, invite: string) => NetworkClient.openAccount(HOST, { invite, username }, { fetch: toWorker });
 
+/** A link to the admin pages as `npm run admin` makes one, straight in the database, or null when it wrote none. */
+function linkFromTerminal(seconds = 300): string | null {
+  const file = readdirSync(database, { recursive: true, encoding: "utf8" }).find((path) => /miniflare-D1DatabaseObject\/[0-9a-f]{64}\.sqlite$/.test(path));
+  const db = new DatabaseSync(join(database, file!));
+  try {
+    db.exec("PRAGMA busy_timeout = 5000");
+    const token = randomBytes(32).toString("base64url");
+    const made = db.prepare(adminLinkSql(createHash("sha256").update(token).digest("hex"), seconds)).all();
+    return made.length ? `/admin/login?token=${token}` : null;
+  } finally {
+    db.close();
+  }
+}
+
 before(async () => {
   await deploy({ ADMIN_CODE: CODE });
 });
@@ -65,6 +82,10 @@ describe("the admin code", () => {
     await rejects(open("stranger", "not-the-admin-code"), 404);
   });
 
+  test("the terminal makes no link to the admin pages before there's an admin", () => {
+    assert.equal(linkFromTerminal(), null);
+  });
+
   test("the first account opened with it runs the network", async () => {
     admin = await open("owner", CODE);
     assert.equal(await admin.signIn(), "approved");
@@ -80,6 +101,19 @@ describe("the admin code", () => {
     assert.equal((await phone.network()).you.role, "admin");
   });
 
+  test("the terminal's link opens the admin pages once, in time, and as the admin", async () => {
+    const link = linkFromTerminal()!;
+    const entered = await send(link, { redirect: "manual" });
+    assert.equal(entered.status, 303);
+    const cookie = entered.headers.get("set-cookie")!.split(";")[0]!;
+    assert.match(await (await send("/admin/members", { headers: { cookie } })).text(), /owner/);
+    for (const spent of [link, linkFromTerminal(-1)!]) {
+      const refused = await send(spent, { redirect: "manual" });
+      assert.equal(refused.headers.get("set-cookie"), null);
+      assert.match(await refused.text(), /expired or was already used/);
+    }
+  });
+
   test("without a bucket, the network takes no pictures, and says so", async () => {
     assert.equal((await admin.network()).maxPictures, 0);
     await rejects(admin.uploadImage(Uint8Array.of(0x89, 0x50, 0x4e, 0x47), "image/png"), 503, /Pictures are off/);
@@ -92,5 +126,7 @@ describe("the admin code", () => {
     assert.equal((await member.network()).you.role, "member");
     assert.equal(await admin.signIn(), "approved");
     assert.equal((await admin.network()).you.role, "admin");
+    const cookie = (await send(linkFromTerminal()!, { redirect: "manual" })).headers.get("set-cookie")!.split(";")[0]!;
+    assert.match(await (await send("/admin/members", { headers: { cookie } })).text(), /owner/, "the admin's link, not a member's");
   });
 });

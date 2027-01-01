@@ -1,4 +1,5 @@
 import { send, type Fetcher, type Keys, type Result } from "./apns";
+import { approval, approvedNetworks, countSender, hashedNetworks, zoneApproved } from "./approved";
 import { check, claim, cleanup, countRegistration, create, remove, removeWithSecret, setToken } from "./handles";
 import { allowedApps, deviceToken, HANDLE, MAX_NOTES, MAX_SEALED, parseNotes, parseRegistration, SECRET } from "./wire";
 import { BASE_HEADERS, fail, insecure, json, rateLimitKey, readLimited, secured } from "./http";
@@ -8,6 +9,10 @@ export interface Env extends Keys {
   DB: D1Database;
   /** Comma-separated bundle IDs. A registration for any other app gets `400`. */
   APPS: string;
+  /** Whether only approved networks may send: `off`, `watch` or `on` (approved.ts). Unset is off. */
+  APPROVAL?: string;
+  /** The networks this relay sends for, separated by commas. Read while APPROVAL isn't off, and at `GET /networks`. */
+  APPROVED_NETWORKS?: string;
   /** Per address, for the routes phones call. */
   HANDLES: RateLimit;
   /** Per sending domain, for `POST /send`. */
@@ -57,9 +62,42 @@ function bearer(request: Request) {
  * client's `CF-Worker`, even one naming a real zone.
  */
 export function sender(request: Request) {
-  const worker = request.headers.get("cf-worker")?.trim().toLowerCase();
+  const worker = workerZone(request);
   if (worker) return `worker:${worker}`;
   return `ip:${rateLimitKey(request.headers.get("cf-connecting-ip") ?? "unknown")}`;
+}
+
+/** The calling Worker's domain, as Cloudflare says it, or null for anything that isn't a Worker. */
+const workerZone = (request: Request) => request.headers.get("cf-worker")?.trim().toLowerCase() || null;
+
+/**
+ * Whether these notes may go. `watch` and `on` count the sender; only `on` turns one away. A count that
+ * fails is logged and holds nothing up: it's for looking at, and the answer doesn't need it. A list that
+ * can't be read stops `on`, and in `watch`, which turns nobody away, is logged.
+ */
+async function maySend(request: Request, env: Env, notes: number, nowS: number) {
+  const mode = approval(env.APPROVAL);
+  if (mode === "off") return true;
+  const zone = workerZone(request);
+  let list: string[] = [];
+  try {
+    list = approvedNetworks(env.APPROVED_NETWORKS);
+  } catch (error) {
+    if (mode === "on") throw error;
+    console.error("approved_networks_unreadable");
+  }
+  const approved = zone !== null && zoneApproved(zone, list);
+  try {
+    await countSender(env.DB, zone ?? "not-a-worker", approved, notes, nowS);
+  } catch (error) {
+    console.error("sender_uncounted", error instanceof Error ? error.name : "unknown");
+  }
+  return approved || mode === "watch";
+}
+
+/** `GET /networks`: the approved list as the app reads it. A setting it can't read is an error, never an empty list. */
+async function networks(env: Env) {
+  return json({ networks: await hashedNetworks(approvedNetworks(env.APPROVED_NETWORKS)) }, 200);
 }
 
 async function register(request: Request, env: Env, address: string, nowS: number) {
@@ -112,6 +150,8 @@ async function sendNotes(request: Request, env: Env, nowS: number, apple: Fetche
   const parsed = parseNotes(read.body);
   if ("error" in parsed) return fail(parsed.error, 400);
   const { notes } = parsed;
+  // Nothing about a handle is said or changed, so a network approved later goes on where it was.
+  if (!(await maySend(request, env, notes.length, nowS))) return fail("This relay doesn't send for this network.", 403);
 
   const claimed = await claim(env.DB, notes, nowS);
   const gone = new Set<string>();
@@ -145,6 +185,11 @@ export async function route(request: Request, env: Env, options: Options = {}) {
   if (url.pathname === "/send" || url.pathname === "/quiet") {
     if (request.method !== "POST") return fail("Method not allowed.", 405, { Allow: "POST" });
     return sendNotes(request, env, nowS, apple, url.pathname === "/quiet");
+  }
+
+  if (url.pathname === "/networks") {
+    if (request.method !== "GET") return fail("Method not allowed.", 405, { Allow: "GET" });
+    return networks(env);
   }
 
   const path = url.pathname.match(/^\/handles(?:\/([^/]*))?$/);

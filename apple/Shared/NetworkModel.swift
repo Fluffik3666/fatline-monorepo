@@ -26,7 +26,67 @@ final class NetworkModel {
     private(set) var memberships: [NetworkMembership] = [] {
         didSet {
             if let read = notificationRead, current(read.member) == nil { cancelNotificationRead() }
-            if oldValue != memberships { syncShareDestinations() }
+            if oldValue != memberships {
+                turnedDown = judged()
+                syncShareDestinations()
+            }
+        }
+    }
+
+    // MARK: Approved networks
+
+    /// Which networks this build opens.
+    @ObservationIgnored let approvals: ApprovedNetworks
+    /// The networks on this device that this build doesn't open now. They stay in `memberships`, which is what's
+    /// saved, with their keys: nothing is read from them or sent, and they come back once they're approved.
+    private(set) var turnedDown: Set<String> = []
+
+    private func judged() -> Set<String> {
+        Set(memberships.map(\.host).filter { approvals.state($0) == .notApproved })
+    }
+
+    /// The memberships this build opens.
+    var opened: [NetworkMembership] { turnedDown.isEmpty ? memberships : memberships.filter { !turnedDown.contains($0.host) } }
+
+    /// At launch and on coming forward: the list again, if it's due, and what it changes here.
+    func checkApprovals() async {
+        await approvals.askIfDue()
+        judgeAgain()
+    }
+
+    /// Before anything goes to a network that isn't on this device.
+    func checkApproval(adding host: String) async throws {
+        // The list may have come anew, which can change the ones here too.
+        defer { judgeAgain() }
+        try await approvals.check(adding: host)
+    }
+
+    private func judgeAgain() {
+        let before = turnedDown, now = judged()
+        guard now != before else { return }
+        turnedDown = now
+        syncShareDestinations()
+        if let read = notificationRead, now.contains(read.member.host) { cancelNotificationRead() }
+        for host in now.subtracting(before) { LaunchLog.record(.info, "Not approved for this app", scope: host) }
+        quietTurnedDown()
+        let back = before.subtracting(now)
+        guard !back.isEmpty else { return }
+        // Heard from again with a new handle, and read right away if it's the one showing.
+        Task { await syncPush() }
+        if let selectedHost, back.contains(selectedHost) { Task { await refresh() } }
+    }
+
+    /// The relay drops the handles of the networks this build doesn't open. The networks aren't told.
+    private func quietTurnedDown() {
+        guard let push, !turnedDown.isEmpty else { return }
+        for host in turnedDown {
+            Task {
+                await pushWork { model in
+                    // Approved again while this waited its turn.
+                    guard model.turnedDown.contains(host) else { return }
+                    await push.stop(host, tellNetwork: false)
+                }
+            }
         }
     }
 
@@ -34,7 +94,7 @@ final class NetworkModel {
     @ObservationIgnored private var sharesSessions = false
     private func syncShareDestinations(initial: Bool = false) {
         bookmarks.select(selected)
-        if sharesSessions { ShareDestination.sync(memberships, selected: selectedHost, initial: initial) }
+        if sharesSessions { ShareDestination.sync(opened, selected: selectedHost, initial: initial) }
     }
 
     /// The network showing. Nil only with no networks on this device, when the first run shows.
@@ -323,6 +383,7 @@ final class NetworkModel {
     nonisolated let transport: NetworkClient.Transport
 
     init() {
+        approvals = .shared
         transport = { try await HTTP.loadResponse($0) }
         #if DEBUG
         // `-FatlineForgetNetworks YES` starts with no networks and no device key, for testing.
@@ -342,8 +403,9 @@ final class NetworkModel {
         memberships = (try? NetworkKeychain.memberships.load()) ?? []
         PerfMetrics.shared.launchPhase(.launchKeychainMs, since: initStarted)
         let saved = UserDefaults.standard.string(forKey: Self.selectedKey)
-        // None saved, or one this device has left: the first network shows instead.
-        selectedHost = memberships.contains { $0.host == saved } ? saved : memberships.first?.host
+        turnedDown = judged()
+        // None saved, one this device has left, or one this build doesn't open: the first it opens shows instead.
+        selectedHost = opened.contains { $0.host == saved } ? saved : (opened.first ?? memberships.first)?.host
         #if DEBUG && targetEnvironment(simulator)
         // The offline UI test has no network response to advertise Chat.
         if LaunchBenchmark.active, selectedHost == LaunchBenchmark.host, UserDefaults.standard.bool(forKey: "FatlineSeedLobby") {
@@ -363,17 +425,19 @@ final class NetworkModel {
         let keptStarted = ContinuousClock.now
         takeKept(selectedHost)
         PerfMetrics.shared.launchPhase(.launchKeptMs, since: keptStarted)
-        if let host = selectedHost { HTTP.prewarm(host: host) }
+        if let host = selectedHost, !turnedDown.contains(host) { HTTP.prewarm(host: host) }
         PerfMetrics.shared.modelInit(since: initStarted)
     }
 
     /// For tests that count requests: these memberships, the first showing, and no device key. Nothing is
     /// read from the keychain, and every signed-in request goes through `transport`. A membership with a
     /// token good for a while never signs in, so nothing is written to the keychain either.
-    init(memberships: [NetworkMembership], transport: @escaping NetworkClient.Transport) {
+    init(memberships: [NetworkMembership], approvals: ApprovedNetworks = .open, transport: @escaping NetworkClient.Transport) {
+        self.approvals = approvals
         self.transport = transport
         self.memberships = memberships
-        selectedHost = memberships.first?.host
+        turnedDown = judged()
+        selectedHost = (opened.first ?? memberships.first)?.host
         takeKept(selectedHost)
     }
 
@@ -475,7 +539,7 @@ final class NetworkModel {
     }
 
     /// Whether any network other than the one showing has something new.
-    var othersHaveNews: Bool { memberships.contains { $0.status == .approved && hasNews($0.host) } }
+    var othersHaveNews: Bool { opened.contains { $0.status == .approved && hasNews($0.host) } }
 
     /// The newest reply or mention Activity has shown for the selected network. Anything after it is new.
     var activitySeen: Int64? { selectedHost.flatMap { seenActivity[$0] } }
@@ -651,7 +715,7 @@ final class NetworkModel {
 
     /// Looks for news in the networks that aren't showing.
     func checkOthers() async {
-        let others = memberships.filter { $0.status == .approved && $0.host != selectedHost }
+        let others = opened.filter { $0.status == .approved && $0.host != selectedHost }
         guard !others.isEmpty else { return }
         await withTaskGroup(of: OtherCheck?.self) { group in
             var started = 0
@@ -729,6 +793,7 @@ final class NetworkModel {
     /// Joins `host` with a network key `signer` approves: a device key the network already knows
     /// (`-FatlineJoin`), which the membership keeps.
     private func join(host: String, signer: NetworkDeviceSigner) async throws -> JoinResult {
+        try await checkApproval(adding: host)
         // Where this device hears from the network, once iOS lets notifications show, so a request
         // that waits hears "You're in."
         var target: PushTarget?
@@ -779,6 +844,7 @@ final class NetworkModel {
     /// passkey lets in via `POST /passkeys/signin`, then `POST /join` and `POST /session`.
     func signInWithPasskey(host: String, assert: @escaping @Sendable (PasskeyUseOptions) async throws -> PasskeyAssertion) async throws -> JoinResult {
         if let already = alreadyIn(host) { return already }
+        try await checkApproval(adding: host)
         let key = Curve25519.Signing.PrivateKey()
         let pqKey = try PQKey.make()
         let options = try await NetworkClient.passkeySignInOptions(host: host, deviceKey: key.publicKey.rawRepresentation, transport: transport)
@@ -793,6 +859,7 @@ final class NetworkModel {
     /// device key), via `POST /fatline-account/signin`. From there it's the same as any passkey.
     func signInWithFatline(host: String, pass: (Data) async throws -> String) async throws -> JoinResult {
         if let already = alreadyIn(host) { return already }
+        try await checkApproval(adding: host)
         let key = Curve25519.Signing.PrivateKey()
         let pqKey = try PQKey.make()
         let allowed = try await pass(key.publicKey.rawRepresentation)
@@ -814,6 +881,7 @@ final class NetworkModel {
     /// Asks `host` who holds `pass`, a `join` pass from the account service. A member already is signed in.
     func startFatlineJoin(host: String, pass: (Data) async throws -> String) async throws -> (signedIn: JoinResult?, joining: FatlineJoining?) {
         if let already = alreadyIn(host) { return (already, nil) }
+        try await checkApproval(adding: host)
         let key = Curve25519.Signing.PrivateKey()
         let pqKey = try PQKey.make()
         let allowed = try await pass(key.publicKey.rawRepresentation)
@@ -1112,7 +1180,7 @@ final class NetworkModel {
     /// is awaited rather than skipped or repeated. The read is its own task, so a caller that goes away,
     /// such as the poll restarting when the app comes forward, doesn't stop it halfway.
     func refresh() async {
-        guard let host = selectedHost, let title = selected?.title, selected?.status == .approved else { return }
+        guard let host = selectedHost, let title = selected?.title, selected?.status == .approved, !turnedDown.contains(host) else { return }
         if let reading, reading.host == host {
             // One from before the app last came forward was under way as iOS suspended the app: what it brings
             // is old, and it may sit out its timeout or fail on a dead connection. It's called off, and this
@@ -3213,6 +3281,11 @@ final class NetworkModel {
         }
         if let browser = BrowserLink(url) { return .browser(browser) }
         if let link = PostLink(url) {
+            // Its message shows, and the post doesn't wait to open by surprise later.
+            if turnedDown.contains(link.host) {
+                select(link.host)
+                return .network
+            }
             linkedPost = link
             guard memberships.contains(where: { $0.host == link.host }) else { return .join }
             select(link.host)
@@ -3286,7 +3359,7 @@ final class NetworkModel {
 
     /// The membership a browser's link would be approved under, or why this device can't approve it.
     func membership(for link: BrowserLink) -> Result<NetworkMembership, BrowserLink.Problem> {
-        link.membership(in: memberships)
+        turnedDown.contains(link.host) ? .failure(.notApproved) : link.membership(in: memberships)
     }
 
     /// What approves this device's network keys on a membership's network: its own device key.
@@ -3449,14 +3522,17 @@ final class NetworkModel {
         forgetSeen(host)
         KeptNetwork.shared.forget(host)
         NetworkDrafts.forget(host)
-        if selectedHost == host { select(memberships.first?.host) }
+        if selectedHost == host { select((opened.first ?? memberships.first)?.host) }
     }
 
     /// Ends these memberships' sessions on their networks, without waiting and whatever the answer,
-    /// since they're being forgotten anyway. The tokens stop working even if a copy of one survives.
+    /// since they're being forgotten anyway. The tokens stop working even if a copy of one survives, so
+    /// this goes to a network this build doesn't open too, as the last thing it hears.
     private static func endSessions(_ ending: [NetworkMembership]) {
         for membership in ending where membership.token != nil {
-            Task { try? await NetworkClient(membership: membership).endSession() }
+            var client = NetworkClient(membership: membership)
+            client.approvals = .open
+            Task { [client] in try? await client.endSession() }
         }
     }
 
@@ -3487,6 +3563,7 @@ final class NetworkModel {
                 }
             }
         }
+        quietTurnedDown()
     }
 
     /// What iOS said this launch: the device token, and whether notifications may show. Either
@@ -3502,7 +3579,7 @@ final class NetworkModel {
     func syncPush() async {
         await pushWork { model in
             guard let push = model.push, let token = model.pushToken, model.pushAllowed else { return }
-            await push.sync(token: token, networks: model.memberships)
+            await push.sync(token: token, networks: model.opened)
         }
     }
 
@@ -3629,6 +3706,7 @@ final class NetworkModel {
     func open(_ tap: PushTap) -> Bool {
         guard let membership = memberships.first(where: { $0.host == tap.host }) else { return false }
         select(tap.host)
+        guard !turnedDown.contains(tap.host) else { return true }
         let opening = NotificationOpening(host: tap.host, target: tap.target)
         if let read = notificationRead, read.opening == opening, read.recent, !read.task.isCancelled {
             notificationOpening = opening
@@ -3783,6 +3861,7 @@ final class NetworkModel {
     /// again once if the session ended.
     func signedIn<Result: Sendable>(_ host: String? = nil, _ work: @Sendable (NetworkClient) async throws -> Result) async throws -> Result {
         guard var membership = memberships.first(where: { $0.host == (host ?? selectedHost) }) else { throw NetworkError.notSignedIn }
+        try approvals.refuse(membership.host)
         if membership.token == nil || (membership.expires ?? 0) < Int64(Date.now.timeIntervalSince1970) + 60 {
             let old = membership
             membership = try await signInMending(old)
@@ -3803,6 +3882,7 @@ final class NetworkModel {
     /// A client whose errors from the network go to its admin, on iPhone (NetworkErrorReports).
     private func reporting(_ membership: NetworkMembership) -> NetworkClient {
         var client = NetworkClient(membership: membership, transport: transport)
+        client.approvals = approvals
         client.onError = { [weak self] failure in
             Task { @MainActor in
                 guard let self, let member = self.current(membership) else { return }

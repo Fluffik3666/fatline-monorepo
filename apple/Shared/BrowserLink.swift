@@ -73,11 +73,14 @@ struct BrowserLink: Equatable, Hashable, Sendable {
         case expired
         /// No membership on this device for the link's network, in or waiting, or no device key.
         case notMember
+        /// This build doesn't open the link's network (`ApprovedNetworks`).
+        case notApproved
 
         var errorDescription: String? {
             switch self {
             case .expired: "This code has expired. Reload the page on your computer and scan again."
             case .notMember: "You’re not in this network on this iPhone."
+            case .notApproved: "This app can’t open this network."
             }
         }
     }

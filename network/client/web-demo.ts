@@ -20,7 +20,7 @@ import { newPerson, plainPNG, startNetwork, TEST_PNG } from "./local.ts";
 import type { Person } from "./local.ts";
 
 const [helen, ava, jules, june, sam, sana, theo] = ["helen", "ava", "jules", "june", "sam", "sana", "theo"].map((name) => newPerson(name)) as [Person, Person, Person, Person, Person, Person, Person];
-const network = await startNetwork({ port: Number(process.env.PORT) || 8800, pq: true });
+const network = await startNetwork({ port: Number(process.env.PORT) || 8800, pq: true, vars: { IPHONE_DOWNLOAD_URL: "https://testflight.apple.com/join/example" } });
 
 /** Opens `person`'s account with `invite`, or the admin code, which makes helen the admin, and signs in. */
 const member = async (person: Person, invite?: string) => {

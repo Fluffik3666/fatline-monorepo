@@ -182,6 +182,12 @@ private struct Composer: View {
         let live: Bool
     }
 
+    /// The network showing says when its feed changes, and this build opens it.
+    private var feedIsLive: Bool {
+        guard let host = networks.selectedHost else { return false }
+        return networks.lobbyLiveOn && !networks.turnedDown.contains(host)
+    }
+
     /// What the app switcher's cover loads its mark again for.
     private struct SwitcherMark: Hashable {
         let host: String?
@@ -189,9 +195,15 @@ private struct Composer: View {
         let rule: ScreenshotRule?
     }
 
+    /// The network the switcher's cover is for. One this build doesn't open isn't asked for its picture.
+    private var covered: NetworkMembership? { networks.selected.flatMap { networks.turnedDown.contains($0.host) ? nil : $0 } }
+
     var body: some View {
         Group {
-            if let membership = networks.selected {
+            if let membership = networks.selected, networks.turnedDown.contains(membership.host) {
+                NetworkNotApproved(membership: membership) { addingNetwork = true }
+                    .id(membership.host)
+            } else if let membership = networks.selected {
                 // Its own identity, so switching networks starts clean.
                 NetworkHome(membership: membership) { addingNetwork = true }
                     .id(membership.host)
@@ -216,7 +228,7 @@ private struct Composer: View {
             if now < before { FatlineAccount.shared?.drop() }
         }
         .task(id: networks.selected.map { "\($0.host) \($0.oldPasskeysOff == true)" }) {
-            guard let membership = networks.selected, PasskeySheet.canUseOwnSheet(membership.host) else { return }
+            guard let membership = networks.selected, !networks.turnedDown.contains(membership.host), PasskeySheet.canUseOwnSheet(membership.host) else { return }
             await OldPasskeyReports().update(membership) { try await networks.passkeys(on: membership.host) }
         }
         .fullScreenCover(isPresented: $addingNetwork) {
@@ -227,6 +239,8 @@ private struct Composer: View {
         .onOpenURL(perform: openLink)
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
+            // Its own task: a blip out of the front doesn't call it off.
+            Task { await networks.checkApprovals() }
             await networks.saved.refresh(networks.memberships)
             // Keychain sync can arrive after first launch. Don't disturb a typed address.
             for delay in [2, 5, 15] {
@@ -267,8 +281,8 @@ private struct Composer: View {
                 try? await Task.sleep(for: .seconds(NetworkModel.pollInterval))
             }
         }
-        .task(id: FeedLiveKey(host: networks.selectedHost, active: scenePhase == .active, live: networks.lobbyLiveOn)) {
-            guard scenePhase == .active, networks.lobbyLiveOn, networks.selectedHost != nil else { return }
+        .task(id: FeedLiveKey(host: networks.selectedHost, active: scenePhase == .active, live: feedIsLive)) {
+            guard scenePhase == .active, feedIsLive else { return }
             await networks.keepFeedLive()
         }
         .onAppear { PushCenter.shared.attach(networks) }
@@ -280,6 +294,10 @@ private struct Composer: View {
         // A tapped notification opens its network, over Sign in.
         .onChange(of: networks.notificationOpening) { _, opening in
             if opening != nil { addingNetwork = false }
+        }
+        // One this build doesn't open has nowhere to go, so its message shows over nothing.
+        .onChange(of: networks.selectedHost) { _, host in
+            if let host, networks.turnedDown.contains(host) { addingNetwork = false }
         }
         .task { await builds.runIfDue() }
         #if DEBUG
@@ -295,7 +313,7 @@ private struct Composer: View {
                     PollRestart.lobbyBar.wentToBackground()
                 }
                 // First, so it's up before iOS takes the switcher's picture.
-                SwitcherCover.show(for: networks.selected)
+                SwitcherCover.show(for: covered)
                 // What was read goes now, rather than waiting out the minute.
                 networks.reportSeenNow()
                 return
@@ -303,9 +321,8 @@ private struct Composer: View {
             SwitcherCover.hide()
             Task { await builds.runIfDue() }
         }
-        .task(id: SwitcherMark(host: networks.selected?.host, icon: networks.selected?.icon(dark: colorScheme == .dark),
-                               rule: networks.selected?.screenshotRule)) {
-            await SwitcherCover.prepare(for: networks.selected)
+        .task(id: SwitcherMark(host: covered?.host, icon: covered?.icon(dark: colorScheme == .dark), rule: covered?.screenshotRule)) {
+            await SwitcherCover.prepare(for: covered)
         }
         // One alert for both, as iOS shows one at a time: a network that refuses this build, or a newer build.
         .alert(networks.updateAsked != nil ? "Update Fatline" : builds.offered.map { "Fatline build \($0.build) is available" } ?? "",

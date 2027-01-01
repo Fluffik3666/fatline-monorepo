@@ -9,7 +9,7 @@ This folder has:
 - `client`: a scripted client that joins a network and posts the way the apps will.
 - `web`: the web app, for computers, which every network serves at its own address ([Browsers](../docs/NETWORK.md#browsers)). `npm run demo:web` runs it locally with made-up people, and `npm run size` holds its first view to 40 kB of script and 10 kB of styles.
 
-The admin pages are at `/admin`, reached through a one-time link the app or `npm run client -- admin-link` asks for.
+The admin pages are at `/admin`, reached through a one-time link: `npm run admin` prints one for a network you deployed, and the iPhone app and `npm run client -- admin-link` ask for one.
 
 ## Try it
 
@@ -24,7 +24,7 @@ Afterward the network keeps running, with a key file for each account in `.demo`
 
 ## Deploy it
 
-`./deploy.sh` puts a network on your own Cloudflare account, checks it, and prints a QR code that makes you its admin. [SETUP.md](SETUP.md) has the details and options. It's written for a coding agent: give yours the link, or follow it yourself.
+`./deploy.sh` puts a network on your own Cloudflare account, checks it, and prints a link that makes you its admin. [SETUP.md](SETUP.md) has the details and options. It's written for a coding agent: give yours the link, or follow it yourself.
 
 ## Run it locally
 
@@ -35,7 +35,7 @@ npx wrangler dev --var ADMIN_CODE:<a code of 8 or more letters and digits>
 
 It listens on `http://localhost:8787` with a local database. To reach it from a phone, put it behind a tunnel with an HTTPS address and set `NETWORK_HOST` to that address's host.
 
-Whoever opens the first account with `ADMIN_CODE` as their invite runs the network. In a second terminal, claim it, then make an invite:
+Whoever opens the first account with `ADMIN_CODE` as their invite runs the network. Open `http://localhost:8787/i/<the code>` in a browser to claim it, and `npm run admin -- --local` in a second terminal for the admin pages. Or do both with the scripted client:
 
 ```bash
 npm run client -- open CODE@localhost:8787 yourname --keys me.json
